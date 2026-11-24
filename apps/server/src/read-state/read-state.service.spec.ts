@@ -43,118 +43,43 @@ describe('ReadStateService', () => {
   })
 
   describe('getAllForUser', () => {
-    it('preserves a manual unread marker without rewinding the read receipt', async () => {
-      prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{
-        conversation_id: 'dm', marked_unread: true, last_read_at: new Date('2026-10-17T10:00:00Z'),
-        mention_count: 0, unread_count: 0n, first_unread_message_id: null
-      }])
-      const result = await service.getAllForUser(userId)
-      expect(result.dms[0]).toMatchObject({ unreadCount: 1, lastReadAt: '2026-10-17T10:00:00.000Z' })
+    const channelCandidates = [{ id: 'ch-1', serverId }, { id: 'hidden', serverId }]
+    beforeEach(() => {
+      prisma.channel.findMany.mockResolvedValue(channelCandidates)
+      roles.getVisibleChannelIdsForServers.mockResolvedValue(new Map([[serverId, ['ch-1']]]))
     })
 
-    it('queries membership-backed channels and DMs even without an existing read-state row', async () => {
-      prisma.$queryRaw.mockResolvedValue([])
-      await service.getAllForUser(userId)
-      const channelSql = prisma.$queryRaw.mock.calls[0][0].join('?')
-      const dmSql = prisma.$queryRaw.mock.calls[1][0].join('?')
-      expect(channelSql).toContain('FROM channels c')
-      expect(channelSql).toContain('JOIN server_members sm')
-      expect(channelSql).toContain('LEFT JOIN channel_read_states')
-      expect(channelSql).toContain('COALESCE(crs.last_read_at, sm.joined_at)')
-      expect(dmSql).toContain('FROM direct_conversation_members dcm')
-      expect(dmSql).toContain('LEFT JOIN dm_read_states')
-      expect(dmSql).toContain('COALESCE(drs.last_read_at, dcm.joined_at)')
-      expect(dmSql).toContain('dcm.closed_at IS NULL')
+    it('scopes the bounded channel scan to visible IDs and preserves manual DM markers', async () => {
+      const at = new Date('2026-10-17T10:00:00Z')
+      prisma.$queryRaw.mockImplementation(async (sql, ...args) => {
+        if (sql.join('?').includes('FROM channels c')) {
+          expect(args.at(-1)).toEqual(['ch-1'])
+          return [{
+            channel_id: 'ch-1', server_id: serverId, last_read_at: at, mention_count: 1,
+            unread_count: 100n, first_unread_message_id: 'first'
+          }]
+        }
+        return [{
+          conversation_id: 'dm', marked_unread: true, last_read_at: at, mention_count: 0,
+          unread_count: 0n, first_unread_message_id: null
+        }]
+      })
+      const { channels, dms } = await service.getAllForUser(userId)
+      expect(roles.getVisibleChannelIdsForServers).toHaveBeenCalledWith(userId, [serverId], channelCandidates)
+      expect(channels).toEqual([{ channelId: 'ch-1', serverId, lastReadAt: at.toISOString(),
+        mentionCount: 1, unreadCount: 100, firstUnreadMessageId: 'first' }])
+      expect(dms).toEqual([{ conversationId: 'dm', lastReadAt: at.toISOString(),
+        mentionCount: 0, unreadCount: 1, firstUnreadMessageId: null }])
     })
 
-    it('includes firstUnreadMessageId for channels and DMs', async () => {
-      prisma.$queryRaw
-        .mockResolvedValueOnce([
-          {
-            channel_id: 'ch-1',
-            last_read_at: new Date('2025-01-01T00:00:00Z'),
-            mention_count: 1,
-            server_id: 'server-1',
-            unread_count: 3n,
-            first_unread_message_id: 'msg-100',
-          },
-          {
-            channel_id: 'ch-2',
-            last_read_at: new Date('2025-01-01T00:00:00Z'),
-            mention_count: 0,
-            server_id: 'server-1',
-            unread_count: 0n,
-            first_unread_message_id: null,
-          },
-        ])
-        .mockResolvedValueOnce([
-          {
-            conversation_id: 'conv-1',
-            last_read_at: new Date('2025-01-01T00:00:00Z'),
-            mention_count: 2,
-            unread_count: 5n,
-            first_unread_message_id: 'msg-dm-200',
-          },
-        ])
-
-      roles.getVisibleChannelIdsForServers.mockResolvedValue(new Map([['server-1', ['ch-1', 'ch-2']]]))
-
-      const result = await service.getAllForUser(userId)
-
-      expect(result.channels).toEqual([
-        expect.objectContaining({
-          channelId: 'ch-1',
-          unreadCount: 3,
-          firstUnreadMessageId: 'msg-100',
-        }),
-        expect.objectContaining({
-          channelId: 'ch-2',
-          unreadCount: 0,
-          firstUnreadMessageId: null,
-        }),
-      ])
-      expect(result.dms).toEqual([
-        expect.objectContaining({
-          conversationId: 'conv-1',
-          unreadCount: 5,
-          firstUnreadMessageId: 'msg-dm-200',
-        }),
-      ])
-    })
-
-    it('batches visibility for many servers and filters hidden or departed channels', async () => {
-      const rows = Array.from({ length: 50 }, (_, i) => ({
-        channel_id: `ch-${i}`,
-        last_read_at: new Date('2026-01-01T00:00:00Z'),
-        mention_count: 1,
-        server_id: `server-${i}`,
-        unread_count: 3n,
-        first_unread_message_id: `msg-${i}`,
-      }))
-      prisma.$queryRaw.mockResolvedValueOnce(rows).mockResolvedValueOnce([])
-      roles.getVisibleChannelIdsForServers.mockResolvedValue(new Map(
-        rows.filter((_, i) => i % 2 === 0).map((r) => [r.server_id, [r.channel_id]]),
-      ))
-
-      const result = await service.getAllForUser(userId)
-
-      expect(result.channels.map((c) => c.channelId)).toEqual(
-        rows.filter((_, i) => i % 2 === 0).map((r) => r.channel_id),
-      )
-      expect(roles.getVisibleChannelIdsForServers).toHaveBeenCalledTimes(1)
-      expect(roles.getVisibleChannelIdsForServers).toHaveBeenCalledWith(userId, rows.map((r) => r.server_id))
-      expect(roles.getAllChannelPermissions).not.toHaveBeenCalled()
+    it('skips channel history when no channels are visible', async () => {
+      roles.getVisibleChannelIdsForServers.mockResolvedValue(new Map([[serverId, []]]))
+      expect(await service.getAllForUser(userId)).toEqual({ channels: [], dms: [] })
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1)
+      expect(prisma.$queryRaw.mock.calls[0][0].join('?')).toContain('FROM direct_conversation_members')
     })
 
     it('surfaces permission query failures instead of silently returning incomplete badges', async () => {
-      prisma.$queryRaw.mockResolvedValueOnce([{
-        channel_id: 'ch-1',
-        last_read_at: new Date('2026-01-01T00:00:00Z'),
-        mention_count: 0,
-        server_id: serverId,
-        unread_count: 0n,
-        first_unread_message_id: null,
-      }]).mockResolvedValueOnce([])
       roles.getVisibleChannelIdsForServers.mockRejectedValue(new Error('Database unavailable'))
       await expect(service.getAllForUser(userId)).rejects.toThrow('Database unavailable')
     })
@@ -372,6 +297,18 @@ describe('ReadStateService', () => {
       const result = await service.resolveMentions('hey @everyone', serverId, 'u-bob')
       expect(result.everyone).toBe(false)
       expect(result.userIds).toEqual([])
+    })
+
+    it('reads presence only for an authorized @here that needs online recipients', async () => {
+      const online = jest.fn(() => ['u-alice'])
+      for (const content of ['plain', '@alice', '@everyone', '@everyone @here']) {
+        await service.resolveMentions(content, serverId, 'u-admin', online)
+      }
+      await service.resolveMentions('@here', serverId, 'u-bob', online)
+      expect(online).not.toHaveBeenCalled()
+      const result = await service.resolveMentions('@HERE', serverId, 'u-admin', online)
+      expect(online).toHaveBeenCalledTimes(1)
+      expect(result.userIds).toEqual(['u-alice'])
     })
 
     it('@here resolves for privileged users when online IDs provided', async () => {

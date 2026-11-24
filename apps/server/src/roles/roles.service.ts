@@ -418,7 +418,11 @@ export class RolesService {
    * Resolves VIEW_CHANNEL-visible channel ids for many servers in a small number of queries
    * (used on WebSocket connect instead of N × getAllChannelPermissions).
    */
-  async getVisibleChannelIdsForServers(userId: string, serverIds: string[]): Promise<Map<string, string[]>> {
+  async getVisibleChannelIdsForServers(
+    userId: string,
+    serverIds: string[],
+    knownChannels?: { id: string; serverId: string }[]
+  ): Promise<Map<string, string[]>> {
     const out = new Map<string, string[]>()
     const unique = [...new Set(serverIds)]
     if (unique.length === 0) return out
@@ -430,7 +434,7 @@ export class RolesService {
         where: { id: { in: unique } },
         select: { id: true, ownerId: true },
       }),
-      this.prisma.channel.findMany({
+      knownChannels ?? this.prisma.channel.findMany({
         where: { serverId: { in: unique } },
         select: { id: true, serverId: true },
       }),

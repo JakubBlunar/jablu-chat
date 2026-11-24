@@ -11,7 +11,6 @@ import { InAppNotificationKind } from '../prisma-client'
 import type { DmService } from '../dm/dm.service'
 import {
   dispatchMessagePush,
-  getChannelNotifPrefs,
   getMessageNotificationPreview,
   sendPushToOfflineMembers,
   sendPushToThreadParticipants
@@ -60,6 +59,7 @@ export type MessageNotificationsContext = {
   getOnlineUserIds: () => string[]
   emitToChannel: (channelId: string, event: string, data: unknown) => void
   emitToDm: (conversationId: string, event: string, data: unknown) => void
+  joinDmMemberRooms: (conversationId: string, memberIds: string[]) => void
   logger?: Logger
 }
 
@@ -131,13 +131,13 @@ export async function deliverChannelMessage(
         message.content,
         serverId,
         senderId,
-        ctx.getOnlineUserIds(),
+        ctx.getOnlineUserIds,
         params.senderMentionPermissions
       )
       mentionEveryone = result.everyone
       mentionHere = result.here
 
-      const permissions = recipientPlan ? await recipientPlan.permissionsFor(result.userIds) :
+      const permissions = recipientPlan ? await recipientPlan.directPermissionsFor(result.userIds) :
         await ctx.roles.getChannelPermissionsForUsers(serverId, channelId, result.userIds)
       mentionedUserIds = result.userIds.filter((uid) =>
         hasPermission(permissions.get(uid) ?? 0n, Permission.VIEW_CHANNEL)
@@ -375,14 +375,19 @@ async function resolveReplyTarget(
     if (!authorId || authorId === senderId) return null
     if (mentionedUserIds.includes(authorId)) return null
 
-    const perms = recipients ? (await recipients.permissionsFor([authorId])).get(authorId) ?? 0n :
+    const perms = recipients ? (await recipients.directPermissionsFor([authorId])).get(authorId) ?? 0n :
       await ctx.roles.getChannelPermissions(serverId, channelId, authorId)
     if (!hasPermission(perms, Permission.VIEW_CHANNEL)) return null
-    const [members, prefs] = await Promise.all([
-      recipients?.members(),
-      getChannelNotifPrefs(ctx, channelId, [authorId])
+    const [member, pref] = await Promise.all([
+      recipients && ctx.prisma.serverMember.findUnique({
+        where: { userId_serverId: { userId: authorId, serverId } }, select: { notifLevel: true }
+      }),
+      ctx.prisma.channelNotifPref.findUnique({
+        where: { userId_channelId: { userId: authorId, channelId } }, select: { level: true }
+      })
     ])
-    const level = prefs.get(authorId) ?? members?.find((member) => member.userId === authorId)?.notifLevel
+    if (recipients && !member) return null
+    const level = pref?.level ?? member?.notifLevel
     return level === 'none' ? null : authorId
   } catch {
     return null
@@ -445,7 +450,7 @@ export type DeliverDmMessageParams = {
 export async function deliverDmMessage(
   ctx: MessageNotificationsContext,
   params: DeliverDmMessageParams
-): Promise<void> {
+): Promise<string[]> {
   const log = ctx.logger ?? defaultLogger
   const { conversationId, message, senderId, skipPush, skipInApp, skipLinkPreviews } = params
 
@@ -454,6 +459,7 @@ export async function deliverDmMessage(
     select: { userId: true, muted: true }
   })
   const memberIds = memberRows.map((m) => m.userId)
+  ctx.joinDmMemberRooms(conversationId, memberIds)
   const otherMemberIds = senderId ? memberIds.filter((id) => id !== senderId) : memberIds
   const notificationMemberIds = memberRows.filter((member) => member.userId !== senderId && !member.muted).map((member) => member.userId)
 
@@ -514,4 +520,5 @@ export async function deliverDmMessage(
         }, new Set(notificationMemberIds))
         .catch((err) => log.warn(`DM push failed: ${(err as Error)?.message}`))
   }
+  return memberIds
 }

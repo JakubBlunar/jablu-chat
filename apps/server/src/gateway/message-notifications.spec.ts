@@ -51,6 +51,7 @@ function makeCtx(prisma: MockPrismaService, redis: MockRedisService) {
     isUserActivelyEngaged,
     getOnlineUserIds,
     emitToChannel,
+    joinDmMemberRooms: jest.fn(),
     emitToDm
   }
 
@@ -85,6 +86,7 @@ describe('deliverChannelMessage', () => {
       return rows
     })
     prisma.channelNotifPref.findMany.mockResolvedValue([])
+    prisma.serverMember.findUnique.mockResolvedValue({ notifLevel: 'all' })
     prisma.message.findUnique.mockResolvedValue(null)
     prisma.message.findMany.mockResolvedValue([])
   })
@@ -119,6 +121,7 @@ describe('deliverChannelMessage', () => {
       })
     )
     expect(readState.incrementMention).toHaveBeenCalledWith('ch-1', ['r1'])
+    expect(ctx.getOnlineUserIds).not.toHaveBeenCalled()
     expect(inApp.recordMentions).toHaveBeenCalledWith(
       ['r1'],
       expect.objectContaining({ messageId: 'm-1', channelName: 'general' })
@@ -167,6 +170,24 @@ describe('deliverChannelMessage', () => {
     await flush()
     expect(roles.getChannelPermissions).not.toHaveBeenCalled()
     expect(inApp.recordChannelMessage).toHaveBeenCalledWith(ids.slice(1), expect.anything())
+  })
+
+  it('checks only the direct mention before broadcasting and reuses it during background delivery', async () => {
+    const { ctx, emitToChannel, roles, readState } = makeCtx(prisma, redis)
+    const others = Array.from({ length: 4998 }, (_, i) => `other-${i}`)
+    prisma.serverMember.findMany.mockResolvedValue(['target', ...others].map(userId => ({ userId })))
+    readState.resolveMentions.mockResolvedValue({ userIds: ['target'], everyone: false, here: false })
+    emitToChannel.mockImplementation(() => {
+      expect(prisma.serverMember.findMany).not.toHaveBeenCalled()
+      expect(roles.getChannelPermissionsForUsers.mock.calls).toEqual([['s', 'c', ['target']]])
+    })
+    await deliverChannelMessage(ctx, {
+      serverId: 's', channelId: 'c', channelName: 'general', senderId: 'sender',
+      message: { id: 'm', content: '@target' }, skipPush: true
+    })
+    await flush()
+    expect(emitToChannel).toHaveBeenCalledTimes(1)
+    expect(roles.getChannelPermissionsForUsers.mock.calls[1][2]).toEqual(others)
   })
 
   describe('replies', () => {
@@ -303,6 +324,21 @@ describe('deliverChannelMessage', () => {
       await flush()
 
       expect(inApp.recordChannelMessage).toHaveBeenCalledWith(['r2'], expect.anything())
+    })
+
+    it.each([
+      ['none', null, false], ['none', 'mentions', true], ['all', 'none', false]
+    ])('honors server %s and channel %s preferences for a reply', async (serverLevel, channelLevel, allowed) => {
+      const { ctx, emitToChannel } = makeCtx(prisma, redis)
+      prisma.message.findUnique.mockResolvedValue({ authorId: 'r1' })
+      prisma.serverMember.findUnique.mockResolvedValue({ notifLevel: serverLevel })
+      prisma.channelNotifPref.findUnique.mockResolvedValue(channelLevel && { level: channelLevel })
+      await deliverChannelMessage(ctx, {
+        serverId: 'srv-1', channelId: 'ch-1', channelName: 'general', message: replyMessage, senderId: 'sender'
+      })
+      await flush()
+      expect(emitToChannel).toHaveBeenCalledWith('ch-1', 'message:new',
+        expect.objectContaining({ replyTargetId: allowed ? 'r1' : null }))
     })
 
     it('leaves thread replies to the thread_reply row rather than doubling up', async () => {
@@ -475,6 +511,8 @@ describe('deliverDmMessage', () => {
     await deliverDmMessage(ctx, { conversationId: 'conv', message: { id: 'm', content: 'hi' }, senderId: 'sender' })
     await flush()
     expect(emitToDm).toHaveBeenCalled()
+    expect(prisma.directConversationMember.findMany).toHaveBeenCalledTimes(1)
+    expect(ctx.joinDmMemberRooms).toHaveBeenCalledWith('conv', ['sender', 'other'])
     expect(readState.incrementDmMention).toHaveBeenCalledWith('conv', ['other'])
     expect(inApp.recordDmMessages).not.toHaveBeenCalled()
     expect(push.sendToUsers).not.toHaveBeenCalled()

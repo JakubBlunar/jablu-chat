@@ -594,14 +594,6 @@ export class DmService {
     return { id: messageId, deleted: true }
   }
 
-  async getConversationMemberIds(conversationId: string): Promise<string[]> {
-    const members = await this.prisma.directConversationMember.findMany({
-      where: { conversationId },
-      select: { userId: true }
-    })
-    return members.map((m) => m.userId)
-  }
-
   async canDmUser(currentUserId: string, targetUserId: string): Promise<{ allowed: boolean }> {
     if (currentUserId === targetUserId) return { allowed: true }
 

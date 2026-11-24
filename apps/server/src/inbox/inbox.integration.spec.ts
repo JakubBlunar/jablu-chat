@@ -142,6 +142,26 @@ databaseDescribe('Inbox catch-up (PostgreSQL)', () => {
     }
   })
 
+  it('caps sidebar counts and picks the first visible unread deterministically for channels and DMs', async () => {
+    const ids = Array.from({ length: 125 }, () => randomUUID()).sort()
+    const dmIds = Array.from({ length: 125 }, () => randomUUID()).sort()
+    const root = await message({ createdAt: joined })
+    await message({ threadParentId: root.id, createdAt: new Date(joined.getTime() + 1) })
+    await message({ authorId: userId, createdAt: new Date(joined.getTime() + 1) })
+    await message({ deleted: true, createdAt: new Date(joined.getTime() + 1) })
+    await prisma.message.createMany({ data: [
+      ...ids.map(id => ({ id, channelId, authorId: other, content: 'Unread', createdAt: oldAt })),
+      ...dmIds.map(id => ({ id, directConversationId: dmId, authorId: other, content: 'DM', createdAt: oldAt }))
+    ] })
+    const role = await prisma.role.findFirstOrThrow({ where: { serverId: secondServer, isDefault: true } })
+    await prisma.channelPermissionOverride.create({ data: { channelId: secondChannel, roleId: role.id, deny: Permission.VIEW_CHANNEL } })
+    await message({ channelId: secondChannel })
+
+    const states = await readState.getAllForUser(userId)
+    expect(states.channels).toEqual([expect.objectContaining({ channelId, unreadCount: 100, firstUnreadMessageId: ids[0] })])
+    expect(states.dms).toEqual([expect.objectContaining({ conversationId: dmId, unreadCount: 100, firstUnreadMessageId: dmIds[0] })])
+  })
+
   it('gets true unread independently of notifications, excludes own messages, caps at 100 and groups before paging', async () => {
     await prisma.message.createMany({ data: Array.from({ length: 125 }, (_, index) => ({
       channelId, authorId: other, content: `Unread ${index}`, createdAt: oldAt

@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing'
 import { ChatGateway } from './gateway.gateway'
+import { Server } from 'socket.io'
 import { PrismaService } from '../prisma/prisma.service'
 import { RedisService } from '../redis/redis.service'
 import { RolesService } from '../roles/roles.service'
@@ -143,6 +144,48 @@ describe('ChatGateway', () => {
     expect(result).toEqual({ ok: true, message: { id: 'message-id', content: '/test' } })
     expect(deps.notifications.dispatch).not.toHaveBeenCalled()
     expect(deps.events.emit).not.toHaveBeenCalled()
+  })
+
+  it('repairs only missing DM devices with the Socket.IO adapter, including a second session for a joined user', async () => {
+    gateway.server = new Server()
+    const ns = gateway.server.of('/')
+    const room = 'dm:conversation'
+    function device(id: string, rooms: string[]) {
+      ns.adapter.addAll(id, new Set(rooms))
+      const join = jest.fn((newRooms: string[]) => ns.adapter.addAll(id, new Set(newRooms)))
+      ns.sockets.set(id, { id, join } as never)
+      return join
+    }
+    const first = device('first', ['user:member', room])
+    const second = device('second', ['user:member'])
+    const outside = device('outside', ['user:outside'])
+    const fetch = jest.spyOn(ns.adapter, 'fetchSockets')
+    const repair = gateway.messageNotificationsContext().joinDmMemberRooms
+    repair('conversation', [])
+    expect(second).not.toHaveBeenCalled()
+    prisma.directConversationMember.findMany.mockResolvedValue([
+      { userId: 'member', muted: false }, { userId: 'offline', muted: true }
+    ])
+    deps.dm.createMessage = jest.fn().mockResolvedValue({ id: 'socket-message' })
+    deps.readState.incrementDmMention = jest.fn().mockResolvedValue(undefined)
+    const emit = jest.spyOn(gateway, 'emitToDm').mockImplementation(() => {
+      expect(ns.adapter.rooms.get(room)).toEqual(new Set(['first', 'second']))
+    })
+    const sent = await gateway.onDmSend({ data: { user: { id: 'member' } } } as never, { conversationId: 'conversation' })
+    expect(sent.ok).toBe(true)
+    expect(prisma.directConversationMember.findMany).toHaveBeenCalledTimes(1)
+
+    const { registerEventListeners } = jest.requireActual<typeof import('./gateway-event-listeners')>('./gateway-event-listeners')
+    registerEventListeners(gateway)
+    const rest = deps.events.on.mock.calls.find(([event]) => event === 'rest:dm:created')![1]
+    await rest({ conversationId: 'conversation', message: { id: 'rest-message', authorId: 'member' } })
+    expect(prisma.directConversationMember.findMany).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(ns.adapter.rooms.get(room)).toEqual(new Set(['first', 'second']))
+    expect(first).not.toHaveBeenCalled()
+    expect(outside).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   // ── getFriendUserIds Redis cache ─────────────────────────────────────────────

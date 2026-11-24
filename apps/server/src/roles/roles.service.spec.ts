@@ -981,6 +981,10 @@ describe('RolesService', () => {
       expect(m.get(serverId)).toEqual(expect.arrayContaining(['ch-a', 'ch-b']))
       expect(m.get(serverId)).toHaveLength(2)
       expect(prisma.channelPermissionOverride.findMany).not.toHaveBeenCalled()
+      prisma.channel.findMany.mockClear()
+      const connected = await service.getVisibleChannelIdsForServers(userId, [serverId], [{ id: 'ch-a', serverId }])
+      expect(connected.get(serverId)).toEqual(['ch-a'])
+      expect(prisma.channel.findMany).not.toHaveBeenCalled()
     })
 
     it('returns all channel ids for member with ADMINISTRATOR', async () => {

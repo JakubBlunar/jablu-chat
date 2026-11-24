@@ -13,44 +13,52 @@ export class ReadStateService {
     private readonly inApp: InAppNotificationsService,
   ) {}
 
+  private async getChannelReadStates(userId: string) {
+    const candidates = await this.prisma.channel.findMany({
+      where: { type: { in: ['text', 'forum'] }, server: { members: { some: { userId } } } },
+      select: { id: true, serverId: true }
+    })
+    const serverIds = [...new Set(candidates.map(channel => channel.serverId))]
+    const visible = await this.roles.getVisibleChannelIdsForServers(userId, serverIds, candidates)
+    const visibleIds = [...visible.values()].flat()
+    if (!visibleIds.length) return []
+
+    return this.prisma.$queryRaw<
+      {
+        channel_id: string
+        last_read_at: Date
+        mention_count: number
+        server_id: string
+        unread_count: bigint
+        first_unread_message_id: string | null
+      }[]
+    >`
+      SELECT c.id AS channel_id,
+        COALESCE(crs.last_read_at, sm.joined_at) AS last_read_at,
+        COALESCE(crs.mention_count, 0) AS mention_count, c.server_id,
+        unread.unread_count, unread.first_unread_message_id
+      FROM channels c
+      JOIN server_members sm ON sm.server_id = c.server_id AND sm.user_id = ${userId}
+      LEFT JOIN channel_read_states crs ON crs.channel_id = c.id AND crs.user_id = ${userId}
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*) AS unread_count,
+          (array_agg(page.id ORDER BY page.created_at, page.id))[1] AS first_unread_message_id
+        FROM (
+          SELECT m.id, m.created_at FROM messages m
+          WHERE m.channel_id = c.id
+            AND m.created_at > COALESCE(crs.last_read_at, sm.joined_at)
+            AND m.deleted = false AND m.author_id != ${userId}
+            AND m.thread_parent_id IS NULL
+          ORDER BY m.created_at, m.id LIMIT 100
+        ) page
+      ) unread
+      WHERE c.id = ANY(${visibleIds}::text[]) AND c.type IN ('text', 'forum')
+    `
+  }
+
   async getAllForUser(userId: string) {
     const [channelRows, dmRows] = await Promise.all([
-      this.prisma.$queryRaw<
-        {
-          channel_id: string
-          last_read_at: Date
-          mention_count: number
-          server_id: string
-          unread_count: bigint
-          first_unread_message_id: string | null
-        }[]
-      >`
-        SELECT c.id AS channel_id,
-          COALESCE(crs.last_read_at, sm.joined_at) AS last_read_at,
-          COALESCE(crs.mention_count, 0) AS mention_count, c.server_id,
-          (SELECT COUNT(*) FROM (
-            SELECT 1 FROM messages m
-            WHERE m.channel_id = c.id
-              AND m.created_at > COALESCE(crs.last_read_at, sm.joined_at)
-              AND m.deleted = false
-              AND m.author_id != ${userId}
-              AND m.thread_parent_id IS NULL
-            LIMIT 100
-          ) sub) AS unread_count,
-          (SELECT m.id FROM messages m
-            WHERE m.channel_id = c.id
-              AND m.created_at > COALESCE(crs.last_read_at, sm.joined_at)
-              AND m.deleted = false
-              AND m.author_id != ${userId}
-              AND m.thread_parent_id IS NULL
-            ORDER BY m.created_at ASC
-            LIMIT 1
-          ) AS first_unread_message_id
-        FROM channels c
-        JOIN server_members sm ON sm.server_id = c.server_id AND sm.user_id = ${userId}
-        LEFT JOIN channel_read_states crs ON crs.channel_id = c.id AND crs.user_id = ${userId}
-        WHERE c.type IN ('text', 'forum')
-      `,
+      this.getChannelReadStates(userId),
       this.prisma.$queryRaw<
         {
           conversation_id: string
@@ -64,30 +72,26 @@ export class ReadStateService {
         SELECT dcm.conversation_id, dcm.marked_unread,
           COALESCE(drs.last_read_at, dcm.joined_at) AS last_read_at,
           COALESCE(drs.mention_count, 0) AS mention_count,
-          (SELECT COUNT(*) FROM (
-            SELECT 1 FROM messages m
-            WHERE m.direct_conversation_id = dcm.conversation_id
-              AND m.created_at > COALESCE(drs.last_read_at, dcm.joined_at)
-              AND m.deleted = false
-              AND m.author_id != ${userId}
-            LIMIT 100
-          ) sub) AS unread_count,
-          (SELECT m.id FROM messages m
-            WHERE m.direct_conversation_id = dcm.conversation_id
-              AND m.created_at > COALESCE(drs.last_read_at, dcm.joined_at)
-              AND m.deleted = false
-              AND m.author_id != ${userId}
-            ORDER BY m.created_at ASC
-            LIMIT 1
-          ) AS first_unread_message_id
+          unread.unread_count, unread.first_unread_message_id
         FROM direct_conversation_members dcm
         LEFT JOIN dm_read_states drs
           ON drs.conversation_id = dcm.conversation_id AND drs.user_id = ${userId}
+        CROSS JOIN LATERAL (
+          SELECT COUNT(*) AS unread_count,
+            (array_agg(page.id ORDER BY page.created_at, page.id))[1] AS first_unread_message_id
+          FROM (
+            SELECT m.id, m.created_at FROM messages m
+            WHERE m.direct_conversation_id = dcm.conversation_id
+              AND m.created_at > COALESCE(drs.last_read_at, dcm.joined_at)
+              AND m.deleted = false AND m.author_id != ${userId}
+            ORDER BY m.created_at, m.id LIMIT 100
+          ) page
+        ) unread
         WHERE dcm.user_id = ${userId} AND dcm.closed_at IS NULL
       `
     ])
 
-    const allChannels = channelRows.map((r) => ({
+    const channels = channelRows.map((r) => ({
       channelId: r.channel_id,
       lastReadAt: r.last_read_at.toISOString(),
       mentionCount: Number(r.mention_count),
@@ -95,11 +99,6 @@ export class ReadStateService {
       unreadCount: Number(r.unread_count),
       firstUnreadMessageId: r.first_unread_message_id
     }))
-
-    const serverIds = [...new Set(allChannels.map((c) => c.serverId))]
-    const visibleByServer = await this.roles.getVisibleChannelIdsForServers(userId, serverIds)
-    const visibleIds = new Set(Array.from(visibleByServer.values()).flat())
-    const channels = allChannels.filter((c) => visibleIds.has(c.channelId))
 
     const dms = dmRows.map((r) => ({
       conversationId: r.conversation_id,
@@ -221,7 +220,7 @@ export class ReadStateService {
     content: string,
     serverId: string,
     excludeUserId: string,
-    onlineUserIds?: string[],
+    presence?: string[] | (() => string[]),
     senderMentionPermissions?: bigint
   ): Promise<{ userIds: string[]; everyone: boolean; here: boolean }> {
     const mentions = new Set<string>()
@@ -253,10 +252,13 @@ export class ReadStateService {
     const resolvedEveryone = hasEveryone && senderIsPrivileged
     const resolvedHere = hasHere && senderIsPrivileged
 
-    const onlineSet = onlineUserIds ? new Set(onlineUserIds) : null
+    const onlineUserIds = resolvedHere && !resolvedEveryone
+      ? (typeof presence === 'function' ? presence() : presence)
+      : undefined
     const userIdSet = new Set<string>()
     const consumedTokens = new Set<string>()
     if (resolvedEveryone || (resolvedHere && onlineUserIds?.length)) {
+      const onlineSet = onlineUserIds && new Set(onlineUserIds)
       const expanded = await this.prisma.serverMember.findMany({
         where: { serverId, NOT: { userId: excludeUserId }, ...(!resolvedEveryone ? { userId: { in: onlineUserIds } } : {}) },
         select: { userId: true }

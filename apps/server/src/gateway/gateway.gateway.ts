@@ -498,9 +498,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
 
     const memberships = await this.prisma.serverMember.findMany({
       where: { userId: user.id },
-      include: {
+      select: {
+        serverId: true,
         server: {
-          include: {
+          select: {
+            name: true,
             channels: { select: { id: true } }
           }
         }
@@ -521,18 +523,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       }
     }
 
-    const visibleByServer =
-      serverIds.length > 0
-        ? await this.roles.getVisibleChannelIdsForServers(user.id, serverIds)
-        : new Map<string, string[]>()
-
-    for (const m of memberships) {
-      client.join(`server:${m.serverId}`)
-      const visibleSet = new Set(visibleByServer.get(m.serverId) ?? [])
-      for (const ch of m.server.channels) {
-        if (visibleSet.has(ch.id)) {
-          await joinMessageContext(client, 'channel', ch.id)
-        }
+    const channels = memberships.flatMap(m => m.server.channels.map(ch => ({ id: ch.id, serverId: m.serverId })))
+    const visibleByServer = await this.roles.getVisibleChannelIdsForServers(user.id, serverIds, channels)
+    for (const serverId of serverIds) {
+      client.join(`server:${serverId}`)
+      for (const channelId of visibleByServer.get(serverId) ?? []) {
+        await joinMessageContext(client, 'channel', channelId)
       }
     }
     ;(client.data as { serverIds?: string[] }).serverIds = serverIds
@@ -666,12 +662,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       await joinMessageContext(client, 'dm', dc.conversationId)
     }
 
-    const userChannelIds = new Set<string>()
-    for (const m of memberships) {
-      for (const ch of m.server.channels) {
-        userChannelIds.add(ch.id)
-      }
-    }
+    const userChannelIds = new Set(channels.map(channel => channel.id))
     const voiceState: Record<string, { userId: string; username: string }[]> = {}
     for (const [chId, participants] of this.voiceParticipants) {
       if (userChannelIds.has(chId)) {
@@ -1471,19 +1462,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     const { replayed, ...msg } = result
     if (replayed) return { ok: true, message: msg }
 
-    const memberIds = await this.dm.getConversationMemberIds(body.conversationId)
-    const roomName = `dm:${body.conversationId}`
-    const existingRoom = await this.server.in(roomName).fetchSockets()
-    const alreadyJoined = new Set(existingRoom.map((s) => (s.data as { user?: WsUser }).user?.id).filter(Boolean))
-    const missingIds = memberIds.filter((id) => !alreadyJoined.has(id))
-    if (missingIds.length > 0) {
-      for (const mid of missingIds) {
-        const userSockets = await this.server.in(`user:${mid}`).fetchSockets()
-        for (const s of userSockets) s.join(roomName)
-      }
-    }
-
-    await deliverDmMessage(this.messageNotificationsContext(), {
+    const memberIds = await deliverDmMessage(this.messageNotificationsContext(), {
       conversationId: body.conversationId,
       message: msg,
       senderId: user.id
@@ -1728,6 +1707,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       getOnlineUserIds: this.getOnlineUserIds.bind(this),
       emitToChannel: this.emitToChannel.bind(this),
       emitToDm: this.emitToDm.bind(this),
+      joinDmMemberRooms: (conversationId, memberIds) => {
+        if (!memberIds.length) return
+        const room = `dm:${conversationId}`
+        this.server.in(memberIds.map(id => `user:${id}`)).except(room).socketsJoin(room)
+      },
       logger: this.logger
     }
   }

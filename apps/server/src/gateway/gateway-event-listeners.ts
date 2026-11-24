@@ -845,27 +845,20 @@ export function registerEventListeners(gw: ChatGateway) {
   })
 
   gw.events.on('rest:dm:created', async (payload: { conversationId: string; message: any }) => {
-    const roomName = `dm:${payload.conversationId}`
-    const memberIds = await gw.prisma.directConversationMember.findMany({
-      where: { conversationId: payload.conversationId },
-      select: { userId: true }
-    })
-    for (const { userId } of memberIds) {
-      const sockets = await gw.server.in(`user:${userId}`).fetchSockets()
-      for (const s of sockets) s.join(roomName)
-    }
-
     // Same reasoning as `rest:message:created`: the delivery helper emits
     // `dm:new` and additionally records the bell row and sends push.
-    await deliverDmMessage(gw.messageNotificationsContext(), {
+    const context = gw.messageNotificationsContext()
+    const members = await deliverDmMessage(context, {
       conversationId: payload.conversationId,
       message: payload.message,
       senderId: payload.message?.author?.id ?? payload.message?.authorId ?? null
-    }).catch(() => {})
+    }).catch((error) => {
+      context.logger?.warn('REST DM delivery failed', error)
+      return []
+    })
 
     const content = payload.message?.content
     if (typeof content === 'string' && content.startsWith('/')) {
-      const members = memberIds.map((m) => m.userId)
       const authorId = payload.message?.authorId
       const otherMembers = members.filter((id) => id !== authorId)
       const botMember =
