@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
+import { RailDivider, SeasonalAccent } from '@/components/seasonal/Decorations'
 import SimpleBar from 'simplebar-react'
 import { JoinInviteModal } from '@/components/server/JoinInviteModal'
 import { InAppNotificationBell } from '@/components/notifications/InAppNotificationBell'
@@ -86,7 +87,7 @@ export function ServerSidebar() {
   return (
     <>
       <aside className="flex h-full w-[72px] shrink-0 flex-col items-center gap-2 bg-surface-darkest py-3">
-        <div className="relative">
+        <div className="relative shrink-0">
           <button
             type="button"
             title={t('directMessages')}
@@ -99,13 +100,14 @@ export function ServerSidebar() {
             }`}
           >
             <DmIcon />
+            <SeasonalAccent />
           </button>
           {hasDmUnread && viewMode !== 'dm' && (
             <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface-darkest bg-red-500" />
           )}
         </div>
 
-        <div className="my-1 h-0.5 w-8 rounded-full bg-white/15" aria-hidden />
+        <RailDivider />
 
         <SimpleBar className="min-h-0 w-full flex-1">
           <div className="flex flex-col items-center gap-2 py-0.5">

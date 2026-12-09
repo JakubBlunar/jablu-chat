@@ -15,6 +15,7 @@ import { showToast } from '@/stores/toast.store'
 import type { Channel } from '@chat/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { VillageSpace } from '@/components/seasonal/Decorations'
 import SimpleBar from 'simplebar-react'
 import { PlusSmallIcon, SpeakerIcon } from './mobile-nav/mobileNavIcons'
 
@@ -423,7 +424,7 @@ export function MobileNavDrawer({
                 disabled={viewMode !== 'server' || !currentServer}
               >
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <SimpleBar className="min-h-0 flex-1 px-2 py-2">
+                  <SimpleBar className="flex min-h-0 flex-1 flex-col px-2 py-2">
                     {viewMode === 'server' ? (
                       <>
                         {/* Uncategorized text channels */}
@@ -838,6 +839,7 @@ export function MobileNavDrawer({
                         </ul>
                       </>
                     )}
+                    <VillageSpace />
                   </SimpleBar>
                 </div>
               </ContextMenu>

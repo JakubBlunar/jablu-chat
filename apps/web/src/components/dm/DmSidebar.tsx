@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
+import { VillageSpace } from '@/components/seasonal/Decorations'
 import SimpleBar from 'simplebar-react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { VoicePanel } from '@/components/voice/LazyVoicePanel'
@@ -249,6 +250,7 @@ export function DmSidebar() {
             )
           })
         )}
+        <VillageSpace />
       </SimpleBar>
 
       <VoicePanel />

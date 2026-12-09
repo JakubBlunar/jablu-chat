@@ -1,3 +1,4 @@
+import { SeasonalAccent } from '@/components/seasonal/Decorations'
 import { EyeSlashIcon, GifIcon, PlusCircleIcon, SmileIcon } from '@/components/chat/chatIcons'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Spinner } from '@/components/ui'
@@ -339,7 +340,10 @@ export const ChatInputBar = forwardRef<ChatInputBarHandle, ChatInputBarProps>(fu
           title={t('emojiPicker')}
           aria-label={t('emojiPicker')}
         >
-          <SmileIcon className="h-5 w-5" />
+          <span className="relative block h-5 w-5">
+            <SmileIcon className="h-5 w-5" />
+            <SeasonalAccent small />
+          </span>
         </button>
 
         {(isMobile || value.trim().length > 0 || hasAttachments) && (

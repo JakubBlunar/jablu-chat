@@ -1,3 +1,4 @@
+import type { DecorationMode } from '@/lib/seasonal/calendar'
 import type { CameraQuality } from '@/lib/deviceSettings'
 import type { MicMode, PttBinding, VadMode } from '@/lib/micMode'
 import type { NoiseReductionMode } from '@/lib/voiceProcessingSettings'
@@ -56,6 +57,7 @@ export type SettingsSlice = {
   accent: AccentPreset
   memberSidebarVisible: boolean
   compactPreviews: boolean
+  decorations: DecorationMode
   fontScale: FontScale
   panelWidths: PanelWidths
   channelSidebarWidth: number
@@ -92,6 +94,7 @@ type SettingsActions = {
   setAccent: (preset: AccentPreset) => void
   setMemberSidebarVisible: (v: boolean) => void
   setCompactPreviews: (v: boolean) => void
+  setDecorations: (v: DecorationMode) => void
   setFontScale: (scale: FontScale) => void
   setPanelWidth: (kind: PanelKind, width: number) => void
   toggleMemberSidebarVisible: () => void
@@ -133,6 +136,7 @@ const defaults: SettingsSlice = {
   accent: 'amber',
   memberSidebarVisible: defaultMemberSidebarVisible(),
   compactPreviews: false,
+  decorations: 'auto',
   fontScale: 100,
   panelWidths: { secondary: 320, members: 240, dm: 240 },
   channelSidebarWidth: CHANNEL_SIDEBAR_DEFAULT,
@@ -174,6 +178,7 @@ function coercePersisted(p: unknown): Partial<SettingsSlice> {
     out.accent = o.accent as AccentPreset
   if (typeof o.memberSidebarVisible === 'boolean') out.memberSidebarVisible = o.memberSidebarVisible
   if (typeof o.compactPreviews === 'boolean') out.compactPreviews = o.compactPreviews
+  if (o.decorations === 'auto' || o.decorations === 'subtle' || o.decorations === 'off') out.decorations = o.decorations
   if (FONT_SCALES.some((scale) => scale === o.fontScale)) out.fontScale = o.fontScale as FontScale
   if (o.panelWidths && typeof o.panelWidths === 'object') {
     const widths = o.panelWidths as Record<string, unknown>
@@ -247,6 +252,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       setMemberSidebarVisible: (v) => set({ memberSidebarVisible: v }),
       setCompactPreviews: (v) => set({ compactPreviews: v }),
+      setDecorations: (decorations) => set({ decorations }),
       setFontScale: (scale) => {
         if (!FONT_SCALES.includes(scale)) throw new RangeError('Unsupported font scale')
         applyFontScale(scale)
@@ -331,6 +337,7 @@ export const useSettingsStore = create<SettingsState>()(
         accent: s.accent,
         memberSidebarVisible: s.memberSidebarVisible,
         compactPreviews: s.compactPreviews,
+        decorations: s.decorations,
         fontScale: s.fontScale,
         panelWidths: s.panelWidths,
         channelSidebarWidth: s.channelSidebarWidth,

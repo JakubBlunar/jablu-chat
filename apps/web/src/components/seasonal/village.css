@@ -1,0 +1,47 @@
+/* SimpleBar copies the list padding inline. Let the village meet the footer. */
+.simplebar-content:has(> .village-space) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 0 !important;
+}
+.simplebar-content:has(> .village-space) > * {
+  flex-shrink: 0;
+}
+.village-space {
+  /* Absorb spare height on short lists and scroll after the last row on long ones. */
+  margin-top: auto;
+  padding-top: 0.5rem;
+  margin-inline: -0.5rem;
+  pointer-events: none;
+}
+.village-space > svg {
+  display: block;
+  width: 100%;
+}
+.village {
+  --flakes: #e7f4ff;
+  --sky: #557baa;
+  --snow: #c8dff4;
+}
+[data-theme='light'] .village {
+  --flakes: #779bc5;
+  --sky: #89b5dd;
+  --snow: #f9fcff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .village-ghost {
+    animation: village-peek 14s ease-in-out infinite;
+  }
+}
+@keyframes village-peek {
+  0%,
+  62%,
+  100% {
+    transform: translateY(22px);
+  }
+  75%,
+  90% {
+    transform: translateY(0);
+  }
+}

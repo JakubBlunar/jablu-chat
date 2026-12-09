@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'simplebar-react/dist/simplebar.min.css';
 @import './themes.css';
+@import './components/seasonal/village.css';
 
 :root {
   --app-text-scale: 1;

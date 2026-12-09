@@ -11,6 +11,8 @@ import type { ThemePreference } from '@/hooks/useTheme'
 export function AppearanceSection() {
   const { t } = useTranslation('settings')
   const theme = useSettingsStore((s) => s.theme)
+  const decorations = useSettingsStore((s) => s.decorations)
+  const setDecorations = useSettingsStore((s) => s.setDecorations)
   const setTheme = useSettingsStore((s) => s.setTheme)
   const [localeSaving, setLocaleSaving] = useState(false)
   const [localeSaveFailed, setLocaleSaveFailed] = useState(false)
@@ -142,6 +144,18 @@ export function AppearanceSection() {
         >
           {(['system', 'light', 'dark'] as const).map((value) => (
             <option key={value} value={value}>{t(`appearance.theme_${value}`)}</option>
+          ))}
+        </Select>
+      </div>
+      <div className="border-t border-white/10 pt-6">
+        <label htmlFor="jablu-decorations" className="mb-1 block text-base font-semibold text-white">
+          {t('appearance.decorations')}
+        </label>
+        <p className="mb-3 text-sm text-gray-400">{t('appearance.decorationsHint')}</p>
+        <Select id="jablu-decorations" value={decorations} wrapperClassName="max-w-xs"
+          onChange={(event) => setDecorations(event.target.value as typeof decorations)}>
+          {(['auto', 'subtle', 'off'] as const).map(value => (
+            <option key={value} value={value}>{t(`appearance.decorations_${value}`)}</option>
           ))}
         </Select>
       </div>

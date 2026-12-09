@@ -12,6 +12,7 @@ import { showToast } from './stores/toast.store'
 import { clearNotifications, getNotifSettings, setupElectronNavigation, setupPushNavigation, subscribeToPush } from './lib/notifications'
 import { startAppVisibilityTracking } from './lib/appVisibility'
 import { setNotificationNavigator } from './lib/notificationNavigation'
+import { SeasonalAccent } from '@/components/seasonal/Decorations'
 import { Spinner } from '@/components/ui'
 import { LocaleSync } from '@/i18n/LocaleSync'
 import { ThemeSync } from '@/components/layout/ThemeSync'
@@ -170,7 +171,10 @@ function NotificationRouterBridge() {
 function LazyFallback() {
   return (
     <div className="flex h-full items-center justify-center bg-surface">
-      <Spinner size="lg" />
+      <div className="relative">
+        <Spinner size="lg" />
+        <SeasonalAccent small />
+      </div>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { useVisibleChannelGroups } from '@/hooks/useVisibleChannelGroups'
 import type { Channel, UserStatus } from '@chat/shared'
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { VillageSpace } from '@/components/seasonal/Decorations'
 import SimpleBar from 'simplebar-react'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -584,6 +585,7 @@ export function ChannelSidebar() {
                   )}
                 </div>
               )}
+              <VillageSpace />
             </SimpleBar>
           </div>
         </ContextMenu>
