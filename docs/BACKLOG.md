@@ -35,6 +35,8 @@ assumed; add infrastructure only when measurements justify it.
 
 ## SCAL-001: Load testing and observability
 
+The [Docker notification fan-out benchmark](../tests/performance/notification-fanout/README.md) measures unrelated chat reads, acknowledgements and live delivery during 5,000-member announcements. It includes the local baseline, workload and reproduction commands.
+
 **Goal:** Measure the real cost of background work and verify that ordinary
 requests stay responsive while notifications are being delivered.
 

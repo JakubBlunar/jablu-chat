@@ -272,6 +272,32 @@ describe('message.store', () => {
   })
 
   describe('typing users', () => {
+    it('keeps only typing events for the incoming channel while its history loads', async () => {
+      const store = useMessageStore.getState()
+      store.setTypingUser('ch-1', 'old', 'Alice')
+      mockGet.mockResolvedValueOnce({ messages: [], hasMore: false })
+      const loading = store.fetchMessages('ch-2')
+      store.setTypingUser('ch-2', 'new', 'Bob')
+      await loading
+      expect([...useMessageStore.getState().typingUsers.keys()]).toEqual(['new'])
+    })
+
+    it('keeps the other writer and their original timeout when sending from scrollback', () => {
+      const store = useMessageStore.getState()
+      useMessageStore.setState({ loadedForChannelId: 'ch-1', messages: [makeMessage()] })
+      store.stashCurrent()
+      useMessageStore.setState({ hasNewer: true })
+      store.setTypingUser('ch-1', 'friend', 'Alice')
+      store.setTypingUser('ch-1', 'me', 'Bob')
+      jest.advanceTimersByTime(1500)
+      store.removeTypingUser('me')
+      expect(store.hydrateFromCache('ch-1')).toBe(true)
+      store.addMessage(makeMessage({ authorId: 'me' }))
+      expect([...useMessageStore.getState().typingUsers.keys()]).toEqual(['friend'])
+      jest.advanceTimersByTime(1500)
+      expect(useMessageStore.getState().typingUsers.size).toBe(0)
+    })
+
     it('setTypingUser adds and auto-removes after timeout', () => {
       useMessageStore.getState().setTypingUser('ch-1', 'user-1', 'alice')
       expect(useMessageStore.getState().typingUsers.has('user-1')).toBe(true)

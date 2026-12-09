@@ -1,0 +1,55 @@
+name: jablu-fanout-benchmark
+services:
+  postgres:
+    image: postgres:16-alpine
+    cpus: 1
+    mem_limit: 768m
+    environment:
+      POSTGRES_DB: fanout_bench
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+    ports: ['127.0.0.1:55435:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../../../apps/server/prisma/migrations:/migrations:ro
+      - ./init-db.sh:/docker-entrypoint-initdb.d/01-schema.sh:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'bench', '-d', 'fanout_bench']
+      interval: 2s
+      timeout: 2s
+      retries: 90
+  redis:
+    image: redis:7-alpine
+    cpus: 0.25
+    mem_limit: 128m
+    ports: ['127.0.0.1:56385:6379']
+  api:
+    image: jablu-fanout-bench:local
+    build:
+      context: ../../..
+      dockerfile: apps/server/Dockerfile
+    cpus: 1
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ['127.0.0.1:33015:3001']
+    environment:
+      DATABASE_URL: postgresql://bench:bench@postgres:5432/fanout_bench
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /data/uploads
+      UPDATES_DIR: /data/updates
+      DOWNLOADS_DIR: /data/downloads
+      JWT_SECRET: local-fanout-benchmark-only
+      JWT_REFRESH_SECRET: local-fanout-benchmark-refresh-only
+      NODE_OPTIONS: --require=/bench/probe.cjs
+      BENCH_WEB_PUSH: ${BENCH_WEB_PUSH:-on}
+    volumes:
+      - ./probe.cjs:/bench/probe.cjs:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:3001/api/health']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+volumes:
+  pgdata:

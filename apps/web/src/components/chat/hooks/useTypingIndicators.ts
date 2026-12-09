@@ -13,7 +13,7 @@ export function useTypingIndicators(isDm: boolean, contextId: string | null, use
     useShallow((s) => {
       const out: string[] = []
       for (const [uid, entry] of s.typingUsers) {
-        if (uid !== userId) {
+        if (entry.channelId === contextId && uid !== userId) {
           const member = members.find((m) => m.userId === uid && m.serverId === serverId)
           out.push(member ? memberDisplayName(member) : entry.username)
         }
@@ -44,7 +44,7 @@ export function useTypingIndicators(isDm: boolean, contextId: string | null, use
     }
 
     const onTyping = (payload: { conversationId: string; userId: string; username: string }) => {
-      if (payload.conversationId !== contextId) return
+      if (payload.conversationId !== contextId || payload.userId === userId) return
       userIdToName.set(payload.userId, payload.username)
       setDmTypingUsers((prev) => (prev.includes(payload.username) ? prev : [...prev, payload.username]))
       const prev = timers.get(payload.userId)
@@ -68,7 +68,7 @@ export function useTypingIndicators(isDm: boolean, contextId: string | null, use
       userIdToName.clear()
       setDmTypingUsers([])
     }
-  }, [isDm, contextId])
+  }, [isDm, contextId, userId])
 
   return isDm ? dmTypingUsers : channelTypingNames
 }

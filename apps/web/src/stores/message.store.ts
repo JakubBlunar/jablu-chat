@@ -11,6 +11,7 @@ import { useChannelPermissionsStore } from './channel-permissions.store'
 import { useChannelStore } from './channel.store'
 
 type TypingEntry = {
+  channelId: string
   username: string
   timeout: ReturnType<typeof setTimeout>
 }
@@ -58,6 +59,17 @@ function clearTypingTimers(typingUsers: Map<string, TypingEntry>) {
   for (const entry of typingUsers.values()) clearTimeout(entry.timeout)
 }
 
+// Sending from scrollback can replace the whole page within the same channel.
+function typingForChannel({ typingUsers }: MessageState, channelId: string) {
+  // Socket events for the next channel can arrive before its history does.
+  const active = new Map<string, TypingEntry>()
+  for (const [id, entry] of typingUsers) {
+    if (entry.channelId === channelId) active.set(id, entry)
+    else clearTimeout(entry.timeout)
+  }
+  return active
+}
+
 export const useMessageStore = create<MessageState>((set, get) => ({
   messages: [],
   isLoading: false,
@@ -99,6 +111,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
           hasMore: page.hasMore,
           hasNewer: false,
           isLoading: false,
+          typingUsers: typingForChannel(get(), channelId),
           loadedForChannelId: channelId
         })
         putContext(channelKey(channelId), {
@@ -123,14 +136,13 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       if (_msgFetchId !== fetchId) return
       requireMessageTarget(page.messages, messageId)
       const chronological = toChronological(page.messages)
-      if (get().loadedForChannelId !== channelId) clearTypingTimers(get().typingUsers)
       set({
         messages: chronological,
         hasMore: page.hasMore,
         hasNewer: page.hasNewer ?? false,
         isLoading: false,
         loadedForChannelId: channelId,
-        typingUsers: get().loadedForChannelId === channelId ? get().typingUsers : new Map()
+        typingUsers: typingForChannel(get(), channelId)
       })
     } catch (e) {
       if (_msgFetchId !== fetchId) return
@@ -229,7 +241,6 @@ export const useMessageStore = create<MessageState>((set, get) => ({
     if (!entry) return false
 
     ++_msgFetchId
-    clearTypingTimers(get().typingUsers)
     // `loadedForChannelId` has to land in the same update as `messages`:
     // useMessageScroll reads it to decide whether to keep what is on screen or
     // clear and refetch, and a mismatch there silently discards the cache.
@@ -241,7 +252,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       messagesError: null,
       loadedForChannelId: channelId,
       scrollToMessageId: null,
-      typingUsers: new Map()
+      typingUsers: typingForChannel(get(), channelId)
     })
     return true
   },
@@ -311,7 +322,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
     )))
   },
 
-  setTypingUser: (_channelId, userId, username) => {
+  setTypingUser: (channelId, userId, username) => {
     set((s) => {
       const next = new Map(s.typingUsers)
       const existing = next.get(userId)
@@ -319,7 +330,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       const timeout = setTimeout(() => {
         get().removeTypingUser(userId)
       }, 3000)
-      next.set(userId, { username, timeout })
+      next.set(userId, { channelId, username, timeout })
       return { typingUsers: next }
     })
   },

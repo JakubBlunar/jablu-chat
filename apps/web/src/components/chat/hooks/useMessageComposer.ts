@@ -22,6 +22,40 @@ import { useTranslation } from 'react-i18next'
 import { resolveTextCommand } from '../composerCommands'
 import type { MessageComposerProps } from '../composerTypes'
 const EDIT_LOOKBACK = 10
+const TYPING_INTERVAL_MS = 2000
+
+function createTypingEmitter(isDm: boolean, contextId: string) {
+  let lastSent: number | null = null
+  let pending: ReturnType<typeof setTimeout> | undefined
+
+  function emit() {
+    pending = undefined
+    lastSent = Date.now()
+    if (isDm) getSocket()?.emit('dm:typing', { conversationId: contextId })
+    else getSocket()?.emit('typing:start', { channelId: contextId })
+  }
+
+  function typing() {
+    // Keep the last burst of keystrokes so the receiver's 3s timeout
+    // doesn't expire just after a pause between words.
+    if (pending !== undefined) return
+    const wait = lastSent === null ? 0 : lastSent + TYPING_INTERVAL_MS - Date.now()
+    if (wait <= 0) emit()
+    else pending = setTimeout(emit, wait)
+  }
+
+  function stop() {
+    clearTimeout(pending)
+    pending = undefined
+    if (lastSent === null) return
+    lastSent = null
+    if (isDm) getSocket()?.emit('dm:typing-stop', { conversationId: contextId })
+    else getSocket()?.emit('typing:stop', { channelId: contextId })
+  }
+
+  return { typing, stop }
+}
+
 export function useMessageComposer({
   mode,
   contextId,
@@ -84,7 +118,8 @@ export function useMessageComposer({
       window.removeEventListener('online', check)
     }
   }, [files.length, draftKey, limitAttempt])
-  const lastTypingEmit = useRef(0)
+  const typingEmitter = useMemo(() => createTypingEmitter(isDm, contextId), [isDm, contextId])
+  useEffect(() => typingEmitter.stop, [typingEmitter])
   const previews = useMemo(
     () => files.map((file) => (file.type.startsWith('image/') ? URL.createObjectURL(file) : null)),
     [files]
@@ -241,27 +276,6 @@ export function useMessageComposer({
     [userId, mode, contextId, threadParentId, t]
   )
 
-  function emitTypingThrottled() {
-    const now = Date.now()
-    if (now - lastTypingEmit.current < 2000) return
-    lastTypingEmit.current = now
-    if (isDm) {
-      getSocket()?.emit('dm:typing', { conversationId: contextId })
-    } else {
-      getSocket()?.emit('typing:start', { channelId: contextId })
-    }
-  }
-
-  function emitTypingStop() {
-    if (lastTypingEmit.current === 0) return
-    lastTypingEmit.current = 0
-    if (isDm) {
-      getSocket()?.emit('dm:typing-stop', { conversationId: contextId })
-    } else {
-      getSocket()?.emit('typing:stop', { channelId: contextId })
-    }
-  }
-
   async function send() {
     if (!userId || savingRef.current || restoringFiles) return
     let content = value.trim()
@@ -345,7 +359,7 @@ export function useMessageComposer({
         setSizeError(t('draftSaveFailed'))
       }
       onCancelReply()
-      emitTypingStop()
+      typingEmitter.stop()
       onSent?.()
       setFocusAfterSend(draftKey)
     } catch (error) {
@@ -433,7 +447,7 @@ export function useMessageComposer({
     mentionChannels,
     editLastOwnMessage,
     handleGifSelect,
-    emitTypingThrottled,
+    emitTypingThrottled: typingEmitter.typing,
     send,
     addFiles,
     removeFile,
