@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common'
 import { UnifiedAuthGuard } from '../auth/unified-auth.guard'
 import { FileInterceptor } from '@nestjs/platform-express'
+import { incomingUploadStorage } from '../uploads/incoming-storage'
 import { CurrentUser } from '../auth/current-user.decorator'
 import { ChangeSelfRolesDto, CompleteOnboardingDto, TimeoutMemberDto, UpdateMemberRolesDto, UpdateOnboardingDto, UpdateServerDto, UpdateServerProfileDto } from './dto'
 import { ServersService } from './servers.service'
@@ -60,6 +61,7 @@ export class ServersController {
   @Post(':id/icon')
   @UseInterceptors(
     FileInterceptor('icon', {
+      storage: incomingUploadStorage(),
       limits: { fileSize: 8 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         const resolved = resolveImageMime(file)
@@ -289,6 +291,7 @@ export class ServersController {
   @Post(':id/emojis')
   @UseInterceptors(
     FileInterceptor('image', {
+      storage: incomingUploadStorage(),
       limits: { fileSize: 200 * 1024 },
       fileFilter: (_req, file, cb) => {
         const resolved = resolveImageMime(file)

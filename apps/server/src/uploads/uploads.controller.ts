@@ -20,6 +20,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadsService } from './uploads.service';
 import { UploadAdmissionInterceptor, type UploadRequest } from './upload-admission.interceptor'
+import { incomingUploadStorage } from './incoming-storage'
 
 const ALLOWED_MIMETYPES = new Set([
   'image/jpeg',
@@ -98,6 +99,7 @@ export class UploadsController {
   @UseInterceptors(
     UploadAdmissionInterceptor,
     FileInterceptor('file', {
+      storage: incomingUploadStorage(),
       limits: { fileSize: (parseInt(process.env.MAX_UPLOAD_SIZE_MB ?? '50', 10) || 50) * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         const resolved = resolveFileMime(file)

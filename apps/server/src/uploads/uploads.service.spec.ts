@@ -1,8 +1,8 @@
-import { BadRequestException } from '@nestjs/common'
+import { BadRequestException, Logger } from '@nestjs/common'
 import * as fs from 'node:fs/promises'
 import { probeVideo } from './video-metadata'
 import { AttachmentType } from '../prisma-client'
-import { UploadsService } from './uploads.service'
+import { MAX_IMAGE_PIXELS, UploadsService } from './uploads.service'
 
 jest.mock('fs', () => ({
   existsSync: jest.fn().mockReturnValue(true),
@@ -10,7 +10,11 @@ jest.mock('fs', () => ({
   writeFileSync: jest.fn(),
   unlinkSync: jest.fn(),
 }))
-jest.mock('node:fs/promises', () => ({ writeFile: jest.fn().mockResolvedValue(undefined), unlink: jest.fn().mockResolvedValue(undefined) }))
+jest.mock('node:fs/promises', () => ({
+  writeFile: jest.fn().mockResolvedValue(undefined),
+  unlink: jest.fn().mockResolvedValue(undefined),
+  rename: jest.fn().mockResolvedValue(undefined),
+}))
 
 jest.mock('sharp', () => {
   const instance = {
@@ -99,6 +103,38 @@ describe('UploadsService', () => {
       await expect(service.saveAttachment(makeFile({ mimetype: 'application/pdf', originalname: 'a.pdf' }))).rejects.toThrow('disk full')
       expect(fs.unlink).toHaveBeenCalledTimes(1)
     })
+    it('keeps image processing to two slots', () => {
+      const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined)
+      new UploadsService(mockConfig as any)
+      expect(log).toHaveBeenCalledWith('Image processing slots are 2')
+      expect(service.getWorkState().processing).toEqual({ active: 0, queued: 0 })
+      log.mockRestore()
+    })
+
+    it('reads a streamed upload from disk and caps the decode', async () => {
+      const sharpFn = jest.requireMock('sharp').default as jest.Mock
+      const file = makeFile({ path: '/tmp/uploads/incoming/photo.bin' })
+      const result = await service.saveAttachment(file)
+
+      expect(fs.writeFile).not.toHaveBeenCalled()
+      expect(fs.rename).toHaveBeenCalledWith('/tmp/uploads/incoming/photo.bin', expect.stringContaining('test-uuid.png'))
+      expect(sharpFn).toHaveBeenCalledWith('/tmp/uploads/incoming/photo.bin', expect.objectContaining({ limitInputPixels: MAX_IMAGE_PIXELS }))
+      expect(sharpFn).toHaveBeenCalledWith(expect.stringContaining('test-uuid.png'), expect.objectContaining({ limitInputPixels: MAX_IMAGE_PIXELS }))
+      expect(result.thumbnailUrl).toContain('_thumb.webp')
+    })
+
+    it('rejects an image above the pixel cap before sharp decodes it', async () => {
+      const sharp = jest.requireMock('sharp')
+      sharp._instance.metadata.mockResolvedValueOnce({ width: 20_000, height: 20_000 })
+      const file = makeFile({ path: '/tmp/uploads/incoming/bomb.bin' })
+
+      await expect(service.saveAttachment(file)).rejects.toThrow('too large')
+      expect(sharp._instance.toFile).not.toHaveBeenCalled()
+      expect(sharp._instance.toBuffer).not.toHaveBeenCalled()
+      expect(fs.rename).not.toHaveBeenCalled()
+      expect(fs.unlink).toHaveBeenCalledWith('/tmp/uploads/incoming/bomb.bin')
+    })
+
     it('rejects files exceeding size limit', async () => {
       const file = makeFile({ size: 11 * 1024 * 1024 })
 

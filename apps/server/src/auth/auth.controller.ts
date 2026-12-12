@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common'
 import { UnifiedAuthGuard } from './unified-auth.guard'
 import { FileInterceptor } from '@nestjs/platform-express'
+import { incomingUploadStorage } from '../uploads/incoming-storage'
 import type { Request } from 'express'
 import { EventBusService } from '../events/event-bus.service'
 import { AuthRateLimiter } from './auth-rate-limiter'
@@ -168,6 +169,7 @@ export class AuthController {
   @UseGuards(UnifiedAuthGuard)
   @UseInterceptors(
     FileInterceptor('avatar', {
+      storage: incomingUploadStorage(),
       limits: { fileSize: AVATAR_MAX_SIZE },
       fileFilter: (_req, file, cb) => {
         const resolved = resolveImageMime(file)

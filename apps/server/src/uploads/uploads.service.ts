@@ -1,8 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AttachmentType } from '../prisma-client'
 import { existsSync, mkdirSync } from 'fs';
-import { unlink, writeFile, utimes } from 'node:fs/promises'
+import { rename, unlink, writeFile, utimes } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'path';
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto'
@@ -38,13 +38,19 @@ const ALLOWED_MIMES = new Set([
 
 // A 448px chat preview stays sharp at 2x density without decoding the original.
 const THUMB_SIZE = 896;
+/** Header check before Sharp decodes. 40 megapixels is about 160 MB of RGBA. */
+export const MAX_IMAGE_PIXELS = 40_000_000
+const PROCESSING_SLOTS = 2
+const UPLOAD_SLOTS = 4
+const sharpLimits = { limitInputPixels: MAX_IMAGE_PIXELS }
 
 @Injectable()
 export class UploadsService {
   private readonly uploadDir: string;
   private readonly maxSizeMb: number;
-  private readonly uploads = new UploadWorkLimiter(4, 8)
-  private readonly processing = new UploadWorkLimiter(2, 8)
+  private readonly logger = new Logger(UploadsService.name)
+  private readonly uploads = new UploadWorkLimiter(UPLOAD_SLOTS, 8)
+  private readonly processing = new UploadWorkLimiter(PROCESSING_SLOTS, 8)
 
   acquireUpload(signal?: AbortSignal) { return this.uploads.acquire(signal) }
   getWorkState() { return { uploads: this.uploads.state, processing: this.processing.state } }
@@ -58,9 +64,46 @@ export class UploadsService {
   constructor(private readonly config: ConfigService) {
     this.uploadDir = resolve(config.get<string>('UPLOAD_DIR', './uploads'));
     this.maxSizeMb = config.get<number>('MAX_UPLOAD_SIZE_MB', 50);
-    for (const sub of ['avatars', 'attachments', 'thumbnails', 'emoji', 'activity-icons']) {
+    for (const sub of ['avatars', 'attachments', 'thumbnails', 'emoji', 'activity-icons', 'incoming']) {
       this.ensureDir(join(this.uploadDir, sub));
     }
+    this.logger.log(`Image processing slots are ${PROCESSING_SLOTS}`)
+  }
+
+  private sourceOf(file: Express.Multer.File): string | Buffer {
+    if (file.path) return file.path
+    if (file.buffer) return file.buffer
+    throw new BadRequestException('No file provided')
+  }
+
+  private assertPixels(meta: { width?: number; height?: number }) {
+    const pixels = (meta.width ?? 0) * (meta.height ?? 0)
+    if (meta.width && meta.height && pixels > MAX_IMAGE_PIXELS) {
+      throw new BadRequestException('Image is too large to process.')
+    }
+  }
+
+  private async header(source: string | Buffer, options: { limitInputPixels: number; animated?: boolean }) {
+    try {
+      const meta = await sharp(source, options).metadata()
+      this.assertPixels(meta)
+      return meta
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error
+      if (error instanceof Error && /pixel limit/i.test(error.message)) {
+        throw new BadRequestException('Image is too large to process.')
+      }
+      throw error
+    }
+  }
+
+  private async storeOriginal(file: Express.Multer.File, dest: string, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (file.path) {
+      await rename(file.path, dest)
+      return
+    }
+    await writeFile(dest, file.buffer, { signal })
   }
 
   private ensureDir(dir: string) {
@@ -82,10 +125,19 @@ export class UploadsService {
     const filename = `${randomUUID()}.${ext}`;
     const dest = join(this.uploadDir, 'avatars', filename);
 
-    await this.processImage(dest, () => sharp(file.buffer)
-      .resize(256, 256, { fit: 'cover' })
-      .webp({ quality: 85 })
-      .toFile(dest));
+    const source = this.sourceOf(file)
+    try {
+      await this.processImage(dest, async () => {
+        await this.header(source, sharpLimits)
+        await sharp(source, sharpLimits)
+          .rotate()
+          .resize(256, 256, { fit: 'cover' })
+          .webp({ quality: 85 })
+          .toFile(dest)
+      })
+    } finally {
+      if (file.path) await unlink(file.path).catch(() => {})
+    }
 
     return `/api/uploads/avatars/${filename}`;
   }
@@ -135,26 +187,31 @@ export class UploadsService {
     let thumbnailHeight: number | null = null;
 
     const paths: string[] = []
+    const source = this.sourceOf(file)
+    const incoming = file.path || null
+    let moved = false
     try {
       if (attachType === AttachmentType.image) {
         const isHeic = mime === 'image/heic' || mime === 'image/heif';
-        let imageBuffer = file.buffer;
-
-        if (isHeic) {
-          imageBuffer = await sharp(file.buffer).jpeg({ quality: 90 }).toBuffer();
-          savedExt = '.jpg';
-          savedMime = 'image/jpeg';
-        }
-
-        const meta = await sharp(imageBuffer).metadata();
+        const meta = await this.header(source, sharpLimits)
         const rotated = meta.orientation != null && meta.orientation >= 5 && meta.orientation <= 8;
         width = (rotated ? meta.height : meta.width) ?? null;
         height = (rotated ? meta.width : meta.height) ?? null;
 
+        if (isHeic) {
+          savedExt = '.jpg';
+          savedMime = 'image/jpeg';
+        }
         const savedName = `${id}${savedExt}`;
         const dest = join(this.uploadDir, 'attachments', savedName);
         paths.push(dest)
-        await writeFile(dest, imageBuffer, { signal });
+        if (isHeic) {
+          await sharp(source, { ...sharpLimits, sequentialRead: true }).jpeg({ quality: 90 }).toFile(dest);
+          if (incoming) await unlink(incoming).catch(() => {})
+        } else {
+          await this.storeOriginal(file, dest, signal)
+          moved = Boolean(incoming)
+        }
 
         if ((meta.pages ?? 1) > 1) {
           // Animated WebP/AVIF must keep animating just like GIF attachments.
@@ -163,7 +220,7 @@ export class UploadsService {
           const thumbName = `${id}_thumb.webp`;
           const thumbDest = join(this.uploadDir, 'thumbnails', thumbName);
           paths.push(thumbDest)
-          const preview = await sharp(imageBuffer)
+          const preview = await sharp(dest, { ...sharpLimits, sequentialRead: true })
             .rotate()
             .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'inside', withoutEnlargement: true })
             .webp({ quality: 80 })
@@ -176,14 +233,16 @@ export class UploadsService {
         const savedName = `${id}${savedExt}`;
         const dest = join(this.uploadDir, 'attachments', savedName);
         paths.push(dest)
-        await writeFile(dest, file.buffer, { signal });
+        await this.storeOriginal(file, dest, signal)
+        moved = Boolean(incoming)
 
         if (attachType === AttachmentType.gif) {
           try {
-            const meta = await sharp(file.buffer, { animated: false }).metadata();
+            const meta = await this.header(dest, { ...sharpLimits, animated: false })
             width = meta.width ?? null;
             height = meta.height ?? null;
-          } catch {
+          } catch (error) {
+            if (error instanceof BadRequestException) throw error
             /* can't read gif metadata */
           }
         } else if (attachType === AttachmentType.video) {
@@ -214,6 +273,7 @@ export class UploadsService {
         filename: file.originalname,
       };
     } catch (error) {
+      if (incoming && !moved) await unlink(incoming).catch(() => {})
       await Promise.all(paths.map(path => unlink(path).catch(() => {})))
       throw error
     }
@@ -252,10 +312,18 @@ export class UploadsService {
     const filename = `${randomUUID()}.${ext}`;
     const dest = join(this.uploadDir, 'emoji', filename);
 
-    await this.processImage(dest, () => sharp(file.buffer)
-      .resize(128, 128, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .webp({ quality: 90 })
-      .toFile(dest));
+    const source = this.sourceOf(file)
+    try {
+      await this.processImage(dest, async () => {
+        await this.header(source, sharpLimits)
+        await sharp(source, sharpLimits)
+          .resize(128, 128, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+          .webp({ quality: 90 })
+          .toFile(dest)
+      })
+    } finally {
+      if (file.path) await unlink(file.path).catch(() => {})
+    }
 
     return `/api/uploads/emoji/${filename}`;
   }
@@ -276,10 +344,13 @@ export class UploadsService {
       return url;
     }
 
-    await this.processImage(dest, () => sharp(buffer)
-      .resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .webp({ quality: 85 })
-      .toFile(dest));
+    await this.processImage(dest, async () => {
+      await this.header(buffer, sharpLimits)
+      await sharp(buffer, sharpLimits)
+        .resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .webp({ quality: 85 })
+        .toFile(dest)
+    });
 
     return url;
   }

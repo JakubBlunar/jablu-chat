@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
+import { incomingUploadStorage } from '../uploads/incoming-storage'
 import { UploadsService } from '../uploads/uploads.service'
 import { UnifiedAuthGuard } from '../auth/unified-auth.guard'
 import { CurrentUser } from '../auth/current-user.decorator'
@@ -64,6 +65,7 @@ export class DmController {
 
   @Post(':id/avatar')
   @UseInterceptors(FileInterceptor('avatar', {
+    storage: incomingUploadStorage(),
     limits: { fileSize: 8 * 1024 * 1024 },
     fileFilter: (_req, file, cb) => {
       if (['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'].includes(file.mimetype)) cb(null, true)
