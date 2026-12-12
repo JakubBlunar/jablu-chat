@@ -84,8 +84,7 @@ export class ServersService {
       include: {
         channels: { orderBy: { position: 'asc' } },
         categories: { orderBy: { position: 'asc' } },
-        roles: { orderBy: { position: 'desc' } },
-        members: { include: memberInclude }
+        roles: { orderBy: { position: 'desc' } }
       }
     })
   }
@@ -146,11 +145,7 @@ export class ServersService {
       include: {
         channels: { orderBy: { position: 'asc' } },
         categories: { orderBy: { position: 'asc' } },
-        roles: { orderBy: { position: 'desc' } },
-        members: {
-          include: memberInclude,
-          orderBy: { joinedAt: 'asc' }
-        }
+        roles: { orderBy: { position: 'desc' } }
       }
     })
     if (!server) {
@@ -162,7 +157,8 @@ export class ServersService {
         .filter(([, p]) => hasPermission(p, Permission.VIEW_CHANNEL))
         .map(([id]) => id)
     )
-    return { ...server, channels: server.channels.filter((c) => visibleChannelIds.has(c.id)) }
+    const { members: _members, ...rest } = server as typeof server & { members?: unknown }
+    return { ...rest, channels: server.channels.filter((c) => visibleChannelIds.has(c.id)) }
   }
 
   async updateServer(serverId: string, userId: string, data: {
@@ -231,8 +227,7 @@ export class ServersService {
         include: {
           channels: { orderBy: { position: 'asc' } },
           categories: { orderBy: { position: 'asc' } },
-          roles: { orderBy: { position: 'desc' } },
-          members: { include: memberInclude }
+          roles: { orderBy: { position: 'desc' } }
         }
       })
       if (details.length > 0) {
@@ -657,25 +652,57 @@ export class ServersService {
     })
   }
 
-  async getRosterPage(serverId: string, userId: string, after?: string) {
+  async getMember(serverId: string, actorId: string, targetUserId: string) {
+    await this.requireMembership(serverId, actorId)
+    const [member, everyoneRole] = await Promise.all([
+      this.prisma.serverMember.findUnique({
+        where: { userId_serverId: { userId: targetUserId, serverId } },
+        include: memberInclude
+      }),
+      this.prisma.role.findFirst({ where: { serverId, isDefault: true } })
+    ])
+    if (!member) throw new NotFoundException('Member not found')
+    if (!everyoneRole || member.roles.some((role) => role.roleId === everyoneRole.id)) return member
+    return {
+      ...member,
+      roles: [...member.roles, { userId: member.userId, serverId, roleId: everyoneRole.id, role: everyoneRole }]
+    }
+  }
+
+  async getRosterPage(serverId: string, userId: string, after?: string, query?: string) {
     await this.requireMembership(serverId, userId)
     if (after && !/^[0-9a-f-]{36}$/i.test(after)) throw new BadRequestException('Invalid roster cursor')
+    const term = query?.trim()
+    if (term && term.length > 32) throw new BadRequestException('Search is too long')
     const [rows, roles] = await Promise.all([
       this.prisma.serverMember.findMany({
-        where: { serverId, ...(after ? { userId: { gt: after } } : {}) },
+        where: {
+          serverId,
+          ...(after && !term ? { userId: { gt: after } } : {}),
+          ...(term
+            ? {
+                OR: [
+                  { user: { username: { contains: term, mode: 'insensitive' } } },
+                  { user: { displayName: { contains: term, mode: 'insensitive' } } },
+                  { displayName: { contains: term, mode: 'insensitive' } }
+                ]
+              }
+            : {})
+        },
         include: { user: { select: memberUserSelect }, roles: { select: { roleId: true } } },
-        orderBy: { userId: 'asc' }, take: 501
+        orderBy: { userId: 'asc' },
+        take: term ? 10 : 501
       }),
       this.prisma.role.findMany({ where: { serverId } })
     ])
-    const page = rows.slice(0, 500)
+    const page = term ? rows : rows.slice(0, 500)
     const everyone = roles.find((r) => r.isDefault)
     return {
       members: page.map(({ roles: assigned, ...member }) => ({
         ...member, roleIds: [...new Set([...assigned.map((r) => r.roleId), ...(everyone ? [everyone.id] : [])])]
       })),
       roles,
-      nextCursor: rows.length > 500 ? page[page.length - 1].userId : null
+      nextCursor: !term && rows.length > 500 ? page[page.length - 1].userId : null
     }
   }
 

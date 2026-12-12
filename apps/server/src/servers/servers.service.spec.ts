@@ -92,6 +92,33 @@ describe('ServersService', () => {
       expect(prisma.serverMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 501, orderBy: { userId: 'asc' } }))
     })
 
+    it('returns one filtered page for mention search', async () => {
+      prisma.server.findUnique.mockResolvedValue(server)
+      prisma.serverMember.findUnique.mockResolvedValue({ userId, serverId })
+      prisma.serverMember.findMany.mockResolvedValue([
+        { userId: 'zoe', serverId, roles: [], user: { username: 'zoe' } }
+      ])
+      prisma.role.findMany.mockResolvedValue([])
+      const page = await service.getRosterPage(serverId, userId, undefined, 'zo')
+      expect(page.members).toHaveLength(1)
+      expect(page.nextCursor).toBeNull()
+      expect(prisma.serverMember.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        take: 10,
+        where: expect.objectContaining({ OR: expect.any(Array) })
+      }))
+    })
+
+    it('reads one member row for a profile', async () => {
+      prisma.server.findUnique.mockResolvedValue(server)
+      prisma.serverMember.findUnique
+        .mockResolvedValueOnce({ userId, serverId })
+        .mockResolvedValueOnce({ userId, serverId, roles: [], user: { username: 'alice' } })
+      prisma.role.findFirst.mockResolvedValue({ id: 'everyone', isDefault: true })
+      const member = await service.getMember(serverId, userId, userId)
+      expect(prisma.serverMember.findMany).not.toHaveBeenCalled()
+      expect(member.roles).toEqual([expect.objectContaining({ roleId: 'everyone' })])
+    })
+
     it('checks membership on every page and rejects malformed cursors', async () => {
       prisma.server.findUnique.mockResolvedValue(server)
       prisma.serverMember.findUnique.mockResolvedValue(null)
@@ -124,7 +151,13 @@ describe('ServersService', () => {
       prisma.server.findFirst.mockResolvedValue(data)
       roles.getAllChannelPermissions.mockResolvedValue({ visible: Permission.VIEW_CHANNEL, hidden: 0n })
 
-      expect(await service.getServer(serverId, userId)).toEqual({ ...data, channels: [channels[0]] })
+      const result = await service.getServer(serverId, userId)
+      const { members: _members, ...withoutMembers } = data
+      expect(result).toEqual({ ...withoutMembers, channels: [channels[0]] })
+      expect(result).not.toHaveProperty('members')
+      expect(prisma.server.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        include: expect.not.objectContaining({ members: expect.anything() })
+      }))
       expect(roles.getAllChannelPermissions).toHaveBeenCalledWith(serverId, userId, channels)
       expect(prisma.channel.findMany).not.toHaveBeenCalled()
     })

@@ -39,6 +39,7 @@ export function UnifiedInput({
     customEmojis,
     botCommands,
     mentionMembers,
+    mentionSearch,
     mentionChannels,
     editLastOwnMessage,
     handleGifSelect,
@@ -213,6 +214,7 @@ export function UnifiedInput({
             disabled={disabled}
             hasAttachments={files.length > 0}
             members={mentionMembers.length > 0 ? mentionMembers : undefined}
+            mentionSearch={mentionSearch}
             channels={mentionChannels}
             gifEnabled={gifEnabled}
             onGifSelect={handleGifSelect}

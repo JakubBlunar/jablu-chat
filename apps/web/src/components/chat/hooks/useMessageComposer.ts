@@ -184,6 +184,7 @@ export function useMessageComposer({
   }, [replyTarget])
 
   const roster = useMemberStore((s) => s.members)
+  const rosterRoles = useMemberStore((s) => s.rosterRoles)
   const dmMembers = useDmStore((s) => (isDm ? s.conversations.find((c) => c.id === contextId)?.members : undefined))
   const channelRoster = useChannelStore((s) => s.channels)
   const mentionMembers = useMemo<MentionMember[]>(() => {
@@ -211,21 +212,36 @@ export function useMessageComposer({
     }
     const seenRole = new Set<string>()
     const roleRows: MentionMember[] = []
-    for (const m of roster.filter((m) => !serverId || m.serverId === serverId)) {
-      for (const r of m.roles ?? []) {
-        if (r.isDefault || seenRole.has(r.id)) continue
-        seenRole.add(r.id)
-        roleRows.push({
-          userId: `__role__:${r.id}`,
-          username: r.name,
-          displayName: null,
-          avatarUrl: null
-        })
-      }
+    const knownRoles = rosterRoles.length > 0
+      ? rosterRoles
+      : roster.filter((m) => !serverId || m.serverId === serverId).flatMap((m) => m.roles ?? [])
+    for (const r of knownRoles) {
+      if (r.isDefault || seenRole.has(r.id)) continue
+      seenRole.add(r.id)
+      roleRows.push({
+        userId: `__role__:${r.id}`,
+        username: r.name,
+        displayName: null,
+        avatarUrl: null
+      })
     }
     roleRows.sort((a, b) => a.username.localeCompare(b.username))
     return [...userRows, ...roleRows]
-  }, [isDm, dmMembers, roster, serverId, canPingBroadcast])
+  }, [isDm, dmMembers, roster, rosterRoles, serverId, canPingBroadcast])
+
+  const mentionSearch = useCallback(async (query: string) => {
+    if (!serverId) return []
+    const page = await api.get<{ members: Array<{ userId: string; displayName?: string | null; user: { username: string; displayName: string | null; avatarUrl: string | null } }> }>(
+      `/api/servers/${serverId}/roster?q=${encodeURIComponent(query)}`
+    )
+    return page.members.map((member) => ({
+      userId: member.userId,
+      username: member.user.username,
+      displayName: member.displayName ?? member.user.displayName,
+      globalDisplayName: member.displayName ? member.user.displayName : undefined,
+      avatarUrl: member.user.avatarUrl
+    }))
+  }, [serverId])
   const mentionChannels = useMemo(
     () =>
       isDm
@@ -444,6 +460,7 @@ export function useMessageComposer({
     customEmojis,
     botCommands,
     mentionMembers,
+    mentionSearch: serverId ? mentionSearch : undefined,
     mentionChannels,
     editLastOwnMessage,
     handleGifSelect,

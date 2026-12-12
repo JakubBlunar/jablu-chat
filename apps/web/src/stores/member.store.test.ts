@@ -274,14 +274,20 @@ describe('useMemberStore', () => {
       expect(useMemberStore.getState().isLoading).toBe(false)
     })
 
-    it('follows compact roster pages and shares role references for names, mentions and permissions', async () => {
+    it('stops after the first roster page and loads the next page only when asked', async () => {
       const role = makeRole()
       mockGet.mockResolvedValueOnce({ members: [makeMember({ roleIds: ['r1'] })], roles: [role], nextCursor: 'u1' })
         .mockResolvedValueOnce({ members: [makeMember({ userId: 'u2', roleIds: ['r1'] })], roles: [role], nextCursor: null })
       await useMemberStore.getState().fetchMembers('s1')
-      expect(mockGet).toHaveBeenLastCalledWith('/api/servers/s1/roster?after=u1', { signal: expect.any(AbortSignal) })
+      expect(mockGet).toHaveBeenCalledTimes(1)
+      expect(mockGet).toHaveBeenCalledWith('/api/servers/s1/roster', { signal: expect.any(AbortSignal) })
+      expect(useMemberStore.getState().members).toHaveLength(1)
+      expect(useMemberStore.getState().rosterCursor).toBe('u1')
+      await useMemberStore.getState().loadMoreMembers()
+      expect(mockGet).toHaveBeenLastCalledWith('/api/servers/s1/roster?after=u1')
       expect(useMemberStore.getState().members).toHaveLength(2)
       expect(useMemberStore.getState().members[1].roles).toEqual([role])
+      expect(useMemberStore.getState().rosterCursor).toBeNull()
     })
   })
 

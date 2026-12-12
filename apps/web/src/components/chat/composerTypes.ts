@@ -31,6 +31,7 @@ export type ChatInputBarProps = {
   disabled?: boolean
   hasAttachments?: boolean
   members?: MentionMember[]
+  mentionSearch?: (query: string) => Promise<MentionMember[]>
   channels?: MentionChannel[]
   gifEnabled?: boolean
   onGifSelect?: (url: string) => void

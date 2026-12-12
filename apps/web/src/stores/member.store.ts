@@ -48,9 +48,12 @@ type MemberState = {
   realtimeStatuses: Map<string, string>
   isLoading: boolean
   rosterServerId: string | null
+  rosterCursor: string | null
+  rosterRoles: Role[]
   loadedServerId: string | null
   clear: () => void
   fetchMembers: (serverId: string) => Promise<void>
+  loadMoreMembers: () => Promise<void>
   addMember: (member: Member) => void
   removeMember: (serverId: string, userId: string) => void
   updateMemberRoles: (serverId: string, userId: string, roleIds: string[], roles?: Role[]) => void
@@ -100,7 +103,26 @@ function normalizeMember(raw: unknown): Member {
   } as Member
 }
 
-const memberRequests = createActiveResourceRequest<Member[]>()
+type RosterPage = { members: Member[]; roles: Role[]; nextCursor: string | null }
+
+function membersFromRoster(page: RosterPage): Member[] {
+  const roles = new Map(page.roles.map((role) => [role.id, role]))
+  return page.members.map((member) => normalizeMember({
+    ...member,
+    roles: member.roleIds.map((id) => roles.get(id)).filter(Boolean)
+  }))
+}
+
+function withLiveStatus(members: Member[], statuses: Map<string, string>): Member[] {
+  if (statuses.size === 0) return members
+  return members.map((member) => {
+    const live = statuses.get(member.userId)
+    return live ? { ...member, user: { ...member.user, status: live } } : member
+  })
+}
+
+const memberRequests = createActiveResourceRequest<{ members: Member[]; roles: Role[]; nextCursor: string | null }>()
+let rosterLoad: Promise<void> | null = null
 
 export const useMemberStore = create<MemberState>((set, get) => ({
   members: [],
@@ -108,43 +130,68 @@ export const useMemberStore = create<MemberState>((set, get) => ({
   realtimeStatuses: new Map(),
   isLoading: false,
   rosterServerId: null,
+  rosterCursor: null,
+  rosterRoles: [],
   loadedServerId: null,
   clear: () => {
     memberRequests.cancel()
-    set({ members: [], onlineUserIds: new Set(), realtimeStatuses: new Map(), isLoading: false, loadedServerId: null, rosterServerId: null })
+    set({
+      members: [],
+      onlineUserIds: new Set(),
+      realtimeStatuses: new Map(),
+      isLoading: false,
+      loadedServerId: null,
+      rosterServerId: null,
+      rosterCursor: null,
+      rosterRoles: []
+    })
   },
 
   fetchMembers: (serverId) => memberRequests.run(serverId, async (signal) => {
-      const list: unknown[] = []
-      let after: string | null = null
-      do {
-        const page: { members: Member[]; roles: Role[]; nextCursor: string | null } = await api.get(
-          `/api/servers/${serverId}/roster${after ? `?after=${encodeURIComponent(after)}` : ''}`, { signal }
-        )
-        signal.throwIfAborted()
-        const roles = new Map(page.roles.map((role) => [role.id, role]))
-        for (const m of page.members) list.push({ ...m, roles: m.roleIds.map((id) => roles.get(id)).filter(Boolean) })
-        after = page.nextCursor
-      } while (after)
-      return list.map(normalizeMember)
+      const page = await api.get<RosterPage>(`/api/servers/${serverId}/roster`, { signal })
+      signal.throwIfAborted()
+      return { members: membersFromRoster(page), roles: page.roles, nextCursor: page.nextCursor }
   }, {
-    start: () => set({ isLoading: true, loadedServerId: serverId }),
-    commit: (normalized) => {
-      const rt = get().realtimeStatuses
-      const patched = rt.size > 0
-        ? normalized.map((m) => {
-            const live = rt.get(m.userId)
-            return live ? { ...m, user: { ...m.user, status: live } } : m
-          })
-        : normalized
+    start: () => set({ isLoading: true, loadedServerId: serverId, rosterCursor: null }),
+    commit: (page) => {
+      const patched = withLiveStatus(page.members, get().realtimeStatuses)
       // A slower response for a server the user already left must not replace
       // the list now on screen.
-      set({ members: patched, isLoading: false, rosterServerId: serverId })
+      set({
+        members: patched,
+        isLoading: false,
+        rosterServerId: serverId,
+        rosterCursor: page.nextCursor,
+        rosterRoles: page.roles
+      })
     },
     fail: () => {
       set({ isLoading: false })
     }
   }),
+
+  loadMoreMembers: () => {
+    const { rosterCursor, rosterServerId } = get()
+    if (!rosterCursor || !rosterServerId || rosterLoad) return rosterLoad ?? Promise.resolve()
+    const cursor = rosterCursor
+    const serverId = rosterServerId
+    const task = (async () => {
+      const page = await api.get<RosterPage>(`/api/servers/${serverId}/roster?after=${encodeURIComponent(cursor)}`)
+      if (get().rosterServerId !== serverId || get().rosterCursor !== cursor) return
+      const more = withLiveStatus(membersFromRoster(page), get().realtimeStatuses)
+      const seen = new Set(get().members.map((member) => member.userId))
+      set({
+        members: [...get().members, ...more.filter((member) => !seen.has(member.userId))],
+        rosterCursor: page.nextCursor,
+        rosterRoles: page.roles
+      })
+    })()
+    rosterLoad = task
+    void task.finally(() => {
+      if (rosterLoad === task) rosterLoad = null
+    })
+    return task
+  },
 
   addMember: (member) =>
     set((s) => {

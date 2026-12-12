@@ -48,6 +48,7 @@ export function useComposerSuggestions({
   value,
   onChange,
   members,
+  mentionSearch,
   channels,
   onCommand,
   botCommands,
@@ -57,13 +58,14 @@ export function useComposerSuggestions({
   wrapperRef
 }: Pick<
   ChatInputBarProps,
-  'value' | 'onChange' | 'members' | 'channels' | 'onCommand' | 'botCommands' | 'onBotCommandPick' | 'customEmojis'
+  'value' | 'onChange' | 'members' | 'mentionSearch' | 'channels' | 'onCommand' | 'botCommands' | 'onBotCommandPick' | 'customEmojis'
 > & { taRef: RefObject<HTMLTextAreaElement | null>; wrapperRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation('chat')
   const [popupMode, setPopupMode] = useState<PopupMode>('none')
   const [query, setQuery] = useState('')
   const [triggerStart, setTriggerStart] = useState(0)
   const [selectedIdx, setSelectedIdx] = useState(0)
+  const [remoteMembers, setRemoteMembers] = useState<MentionMember[]>([])
   const dismissed = useRef<{ value: string; cursor: number } | null>(null)
   const pendingSelection = useRef<{ value: string; cursor: number } | null>(null)
   useLayoutEffect(() => {
@@ -81,6 +83,28 @@ export function useComposerSuggestions({
     setPopupMode('none')
   }, [taRef])
 
+  useEffect(() => {
+    if (!mentionSearch || popupMode !== 'mention' || query.length === 0) {
+      setRemoteMembers((current) => (current.length === 0 ? current : []))
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      void mentionSearch(query).then(
+        (rows) => {
+          if (!cancelled) setRemoteMembers(rows)
+        },
+        () => {
+          if (!cancelled) setRemoteMembers([])
+        }
+      )
+    }, 200)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [mentionSearch, popupMode, query])
+
   const filteredMembers = useMemo(() => {
     if (popupMode !== 'mention' || !members) return []
     const q = query.toLowerCase()
@@ -94,11 +118,17 @@ export function useComposerSuggestions({
     const roleEntries = members.filter((m) => m.userId.startsWith('__role__:'))
     const userEntries = members.filter((m) => !m.userId.startsWith('__role__:'))
     const roleResults = roleEntries.filter((m) => m.username.toLowerCase().includes(q)).slice(0, 6)
+    const limit = Math.max(0, 10 - broadcastEntries.length - roleResults.length)
     const userResults = userEntries
       .filter((m) => [m.username, m.displayName, m.globalDisplayName].some((name) => name?.toLowerCase().includes(q)))
-      .slice(0, Math.max(0, 10 - broadcastEntries.length - roleResults.length))
-    return [...broadcastEntries, ...roleResults, ...userResults]
-  }, [popupMode, query, members])
+      .slice(0, limit)
+    const known = new Set(userResults.map((member) => member.userId))
+    const remoteResults = remoteMembers
+      .filter((member) => !member.userId.startsWith('__') && !known.has(member.userId))
+      .filter((member) => [member.username, member.displayName, member.globalDisplayName].some((name) => name?.toLowerCase().includes(q)))
+      .slice(0, limit - userResults.length)
+    return [...broadcastEntries, ...roleResults, ...userResults, ...remoteResults]
+  }, [popupMode, query, members, remoteMembers])
 
   const filteredChannels = useMemo(() => {
     if (popupMode !== 'channel' || !channels) return []

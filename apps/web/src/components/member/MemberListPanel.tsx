@@ -28,6 +28,7 @@ export const MemberListPanel = memo(function MemberListPanel({
   isLoading,
   ownerId,
   onMemberClick,
+  onEndReached,
   className = ''
 }: {
   members: Member[]
@@ -35,6 +36,7 @@ export const MemberListPanel = memo(function MemberListPanel({
   isLoading: boolean
   ownerId: string | undefined
   onMemberClick: (member: Member, presence: UserStatus, rect: DOMRect) => void
+  onEndReached?: () => void
   className?: string
 }) {
   const { t } = useTranslation('server')
@@ -57,6 +59,7 @@ export const MemberListPanel = memo(function MemberListPanel({
         groupCounts={[online.length, offline.length]}
         defaultItemHeight={48}
         overscan={200}
+        endReached={onEndReached}
         computeItemKey={(index) => {
           // Virtuoso's key index includes group headers; itemContent's does not.
           if (index === 0 || index === online.length + 1) return `group-${index}`

@@ -117,13 +117,23 @@ export class ServersController {
     return this.servers.getMembers(id, user.id)
   }
 
+  @Get(':id/members/:userId')
+  member(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) targetUserId: string,
+    @CurrentUser() user: { id: string }
+  ) {
+    return this.servers.getMember(id, user.id, targetUserId)
+  }
+
   @Get(':id/roster')
   roster(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string },
-    @Query('after') after?: string
+    @Query('after') after?: string,
+    @Query('q') query?: string
   ) {
-    return this.servers.getRosterPage(id, user.id, after)
+    return this.servers.getRosterPage(id, user.id, after, query)
   }
 
   @Patch(':id/members/:userId/roles')

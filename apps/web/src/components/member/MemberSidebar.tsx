@@ -14,6 +14,7 @@ export function MemberSidebar({ onClose }: { onClose?: () => void } = {}) {
   const members = useMemberStore((s) => s.members)
   const onlineIds = useMemberStore((s) => s.onlineUserIds)
   const isLoading = useMemberStore((s) => s.isLoading)
+  const rosterCursor = useMemberStore((s) => s.rosterCursor)
   const currentServerId = useServerStore((s) => s.currentServerId)
   const server = useServerStore((s) => s.servers.find((sv) => sv.id === s.currentServerId))
   const listMembers = useMemo(() => members.filter((m) => m.serverId === currentServerId), [members, currentServerId])
@@ -42,7 +43,7 @@ export function MemberSidebar({ onClose }: { onClose?: () => void } = {}) {
     setCardRect(rect)
   }, [])
 
-  const total = listMembers.length
+  const total = Math.max(listMembers.length, server?.memberCount ?? 0)
 
   return (
     <aside className="flex h-full w-full shrink-0 flex-col bg-surface-dark">
@@ -67,6 +68,7 @@ export function MemberSidebar({ onClose }: { onClose?: () => void } = {}) {
           isLoading={isLoading}
           ownerId={server?.ownerId}
           onMemberClick={handleMemberClick}
+          onEndReached={rosterCursor ? () => { void useMemberStore.getState().loadMoreMembers() } : undefined}
         />
       </div>
 

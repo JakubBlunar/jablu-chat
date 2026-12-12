@@ -44,6 +44,30 @@ it('dismisses on outside mouse down and removes the listener on unmount', () => 
   remove.mockRestore()
 })
 
+it('adds a member returned by a filtered roster search', async () => {
+  jest.useFakeTimers()
+  const textarea = document.createElement('textarea')
+  textarea.value = '@zo'
+  textarea.setSelectionRange(3, 3)
+  const mentionSearch = jest.fn().mockResolvedValue([
+    { userId: 'zoe', username: 'zoe', displayName: null, avatarUrl: null }
+  ])
+  const { result } = renderHook(() => useComposerSuggestions({
+    value: '@zo',
+    onChange: jest.fn(),
+    taRef: { current: textarea },
+    wrapperRef: { current: document.createElement('div') },
+    members: [{ userId: 'alice', username: 'alice', displayName: null, avatarUrl: null }],
+    mentionSearch
+  }))
+  await act(async () => {
+    jest.advanceTimersByTime(200)
+  })
+  expect(mentionSearch).toHaveBeenCalledWith('zo')
+  expect(result.current.filteredMembers.map((member) => member.username)).toContain('zoe')
+  jest.useRealTimers()
+})
+
 it('does not reopen a dismissed popup from a queued detection for unchanged text', () => {
   const { result, props } = setup('@ali')
   act(() => result.current.dismissSuggestions())

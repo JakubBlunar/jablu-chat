@@ -31,12 +31,11 @@ export function ServerProfileModal({
     // Rail menus can target an inactive server. Keep its data local to this
     // dialog rather than replacing the selected server's member store.
     void api
-      .get<Member[]>(`/api/servers/${serverId}/members`)
-      .then((members) => {
+      .get<Member>(`/api/servers/${serverId}/members/${userId}`)
+      .then((found) => {
         if (!cancelled) {
-          const found = members.find((entry) => entry.serverId === serverId && entry.userId === userId)
-          setLoadedMember(found ?? null)
-          setError(!found)
+          setLoadedMember(found)
+          setError(false)
         }
       })
       .catch((error: unknown) => {
