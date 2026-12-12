@@ -82,6 +82,24 @@ it('defers watch refresh through the entire navigation, including thread loading
   expect(threadRefresh).toHaveBeenCalledTimes(1)
   hook.unmount()
 })
+it('does not refetch a forum list that just loaded', () => {
+  const fetchPosts = jest.fn()
+  useForumStore.setState({ channelId: 'first', isLoading: false, listStale: false, fetchPosts })
+  const hook = renderHook(() => useChannelSocketSync(true))
+  act(() => ack('first')({ ok: true }))
+  expect(fetchPosts).not.toHaveBeenCalled()
+  hook.unmount()
+})
+
+it('refetches a stale forum list after the watch acknowledgement', () => {
+  const fetchPosts = jest.fn()
+  useForumStore.setState({ channelId: 'first', isLoading: false, listStale: true, fetchPosts })
+  const hook = renderHook(() => useChannelSocketSync(true))
+  act(() => ack('first')({ ok: true }))
+  expect(fetchPosts).toHaveBeenCalledTimes(1)
+  hook.unmount()
+})
+
 it('never refreshes an unprepared reply window or an obsolete committed selection', () => {
   const replies = jest.fn().mockResolvedValue(undefined)
   useThreadStore.setState({

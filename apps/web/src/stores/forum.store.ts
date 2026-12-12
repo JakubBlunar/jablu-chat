@@ -16,8 +16,11 @@ interface ForumState {
   hasMore: boolean
   nextCursor: string | null
   channelId: string | null
+  /** True after a disconnect, or when a post arrived while the list request was in flight. */
+  listStale: boolean
 
   init: (channelId: string, defaultLayout?: ForumLayout, defaultSortOrder?: ForumSortOrder) => void
+  markListStale: () => void
   fetchPosts: () => Promise<void>
   fetchMore: () => Promise<void>
   fetchTags: (channelId: string) => Promise<void>
@@ -45,6 +48,8 @@ interface ForumState {
 
 let pageRequest = 0
 let queryTimer: ReturnType<typeof setTimeout> | undefined
+let listDirty = false
+let listInvalidated = false
 
 function matchesPost(post: ForumPost, state: ForumState) {
   const query = state.searchQuery.toLowerCase().trim()
@@ -75,6 +80,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   hasMore: false,
   nextCursor: null,
   channelId: null,
+  listStale: false,
 
   init: (channelId, defaultLayout, defaultSortOrder) => {
     const prev = get()
@@ -98,11 +104,18 @@ export const useForumStore = create<ForumState>((set, get) => ({
     get().fetchPosts()
   },
 
+  markListStale: () => {
+    listInvalidated = true
+    set({ listStale: true })
+  },
+
   fetchPosts: async () => {
     const { channelId, sortOrder, activeTagIds } = get()
     if (!channelId) return
     const request = ++pageRequest
     clearTimeout(queryTimer)
+    listDirty = false
+    listInvalidated = false
     set({ isLoading: true, listError: false, posts: [], hasMore: false, nextCursor: null })
     try {
       const params = postParams(sortOrder, activeTagIds, get().searchQuery)
@@ -117,10 +130,19 @@ export const useForumStore = create<ForumState>((set, get) => ({
         get().activeTagIds !== activeTagIds
       )
         return
-      set({ posts: result.posts, hasMore: result.hasMore, nextCursor: result.nextCursor ?? null, isLoading: false })
+      const stale = listDirty || listInvalidated
+      listDirty = false
+      listInvalidated = false
+      set({
+        posts: result.posts,
+        hasMore: result.hasMore,
+        nextCursor: result.nextCursor ?? null,
+        isLoading: false,
+        listStale: stale
+      })
     } catch {
       if (request !== pageRequest) return
-      set({ isLoading: false, listError: true })
+      set({ isLoading: false, listError: true, listStale: true })
     }
   },
 
@@ -229,6 +251,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   },
 
   addPost: (post) => {
+    listDirty = true
     set((s) => {
       if (!matchesPost(post, s) || s.posts.some((p) => p.id === post.id)) return s
       return { posts: [post, ...s.posts] }
@@ -236,6 +259,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   },
 
   updatePost: (post) => {
+    listDirty = true
     set((s) => ({
       posts: s.posts.flatMap((p) => (p.id !== post.id ? [p] : matchesPost(post, s) ? [post] : []))
     }))
@@ -250,6 +274,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   },
 
   removePost: (postId) => {
+    listDirty = true
     set((s) => ({
       posts: s.posts.filter((p) => p.id !== postId),
       currentPostId: s.currentPostId === postId ? null : s.currentPostId

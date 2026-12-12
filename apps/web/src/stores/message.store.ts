@@ -2,7 +2,7 @@ import { addMessageReaction, removeMessageReaction, replaceMessageInList, remove
 import type { LinkPreview, Message, Poll } from '@chat/shared'
 import { create } from 'zustand'
 import { api } from '@/lib/api'
-import { CACHE_PAGE_SIZE, channelKey, evictContext, getContext, putContext } from '@/lib/cache/messageCache'
+import { CACHE_PAGE_SIZE, channelKey, evictContext, getContext, putContext, takeCacheDirty } from '@/lib/cache/messageCache'
 import { isForbidden } from '@/lib/cache/isForbidden'
 import { requireMessageTarget, historyErrorKey } from '@/lib/messageHistory'
 import { evictServer as evictServerStructure } from '@/lib/cache/structureCache'
@@ -54,6 +54,7 @@ type MessageState = {
 }
 
 let _msgFetchId = 0
+const revalidatingChannels = new Set<string>()
 
 function clearTypingTimers(typingUsers: Map<string, TypingEntry>) {
   for (const entry of typingUsers.values()) clearTimeout(entry.timeout)
@@ -83,6 +84,8 @@ export const useMessageStore = create<MessageState>((set, get) => ({
 
   fetchMessages: async (channelId, cursor, signal) => {
     const fetchId = ++_msgFetchId
+    const key = channelKey(channelId)
+    if (!cursor) takeCacheDirty(key)
     set({ isLoading: true, messagesError: null })
     try {
       const params = new URLSearchParams()
@@ -114,10 +117,11 @@ export const useMessageStore = create<MessageState>((set, get) => ({
           typingUsers: typingForChannel(get(), channelId),
           loadedForChannelId: channelId
         })
-        putContext(channelKey(channelId), {
+        putContext(key, {
           messages: chronological,
           hasMore: page.hasMore,
-          hasNewer: false
+          hasNewer: false,
+          stale: takeCacheDirty(key)
         })
       }
     } catch (e) {
@@ -263,8 +267,11 @@ export const useMessageStore = create<MessageState>((set, get) => ({
    * which no socket event can tell us about after the fact.
    */
   revalidate: async (channelId) => {
-    if (get().isLoading) return
+    if (get().isLoading || revalidatingChannels.has(channelId)) return
+    const key = channelKey(channelId)
+    revalidatingChannels.add(channelId)
     const fetchId = ++_msgFetchId
+    takeCacheDirty(key)
     const idsWhenRequested = new Set(get().messages.map((m) => m.id))
     try {
       const page = await api.get<MessagesPage>(`/api/channels/${channelId}/messages?limit=50`)
@@ -280,20 +287,22 @@ export const useMessageStore = create<MessageState>((set, get) => ({
 
       const merged = mergeNewestPage(state.messages, toChronological(page.messages), idsWhenRequested)
       set({ messages: merged, hasMore: page.hasMore, messagesError: null })
-      putContext(channelKey(channelId), { messages: merged, hasMore: page.hasMore, hasNewer: false })
+      putContext(key, { messages: merged, hasMore: page.hasMore, hasNewer: false, stale: takeCacheDirty(key) })
     } catch (e) {
       // Access can be revoked while the app is closed, in which case the
       // cached copy is not just stale but forbidden. The sidebar is cached
       // too and will be showing a channel that is no longer there.
       if (!isForbidden(e) || _msgFetchId !== fetchId) return
       if (get().loadedForChannelId === channelId) get().clearMessages()
-      evictContext(channelKey(channelId))
+      evictContext(key)
       const { loadedServerId, fetchChannels } = useChannelStore.getState()
       if (loadedServerId) {
         evictServerStructure(loadedServerId)
         void fetchChannels(loadedServerId, true).catch(() => {})
         void useChannelPermissionsStore.getState().fetchChannelPermissions(loadedServerId, true)
       }
+    } finally {
+      revalidatingChannels.delete(channelId)
     }
   },
 

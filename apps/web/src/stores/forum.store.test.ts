@@ -31,7 +31,8 @@ function resetStore() {
     isLoading: false,
     hasMore: false,
     nextCursor: null,
-    channelId: null
+    channelId: null,
+    listStale: false
   })
 }
 
@@ -100,6 +101,21 @@ describe('forum.store', () => {
       const url = new URL(mockGet.mock.calls[0][0], 'https://test.local')
       expect(url.searchParams.get('tagIds')).toBe('t1,t2')
       expect(url.searchParams.get('q')).toBe('old post')
+    })
+
+    it('clears the stale mark after a clean page and keeps it when a post arrives mid-fetch', async () => {
+      useForumStore.setState({ channelId: 'ch1', listStale: true })
+      let resolvePage: (value: unknown) => void = () => {}
+      mockGet.mockReturnValue(new Promise((resolve) => { resolvePage = resolve }))
+      const pending = useForumStore.getState().fetchPosts()
+      useForumStore.getState().addPost({ id: 'live', title: 'Live', tags: [], author: { username: 'a' } } as never)
+      resolvePage({ posts: [{ id: 'p1' }], hasMore: false })
+      await pending
+      expect(useForumStore.getState().listStale).toBe(true)
+
+      mockGet.mockResolvedValue({ posts: [{ id: 'p1' }], hasMore: false })
+      await useForumStore.getState().fetchPosts()
+      expect(useForumStore.getState().listStale).toBe(false)
     })
 
     it('resets isLoading on error', async () => {

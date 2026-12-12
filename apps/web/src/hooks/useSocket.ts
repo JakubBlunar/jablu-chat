@@ -16,6 +16,7 @@ import { useMemberStore } from '@/stores/member.store'
 import { useMessageStore } from '@/stores/message.store'
 import { useServerStore } from '@/stores/server.store'
 import { useNotificationCenterStore } from '@/stores/notificationCenter.store'
+import { useForumStore } from '@/stores/forum.store'
 import { useInboxStore } from '@/stores/inbox.store'
 import { useNavigationStore } from '@/stores/navigation.store'
 import { useVoiceConnectionStore } from '@/stores/voice-connection.store'
@@ -27,6 +28,11 @@ import { createServerHandlers } from './socket/serverHandlers'
 import { createVoiceHandlers } from './socket/voiceHandlers'
 import { startMessageOutbox } from '@/lib/messageOutbox'
 import { requestReadStateRefresh, cancelReadStateRefresh } from '@/lib/readStateRefresh'
+
+function markOpenHistoriesStale() {
+  markAllStale()
+  useForumStore.getState().markListStale()
+}
 
 export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected: boolean } {
   const accessToken = useAuthStore((s) => s.accessToken)
@@ -82,7 +88,7 @@ export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected
       setIsConnected(true)
       // Only the selected histories are caught up now. Other cached channels
       // and DMs must be checked when opened, including after token refresh.
-      markAllStale()
+      markOpenHistoriesStale()
       void useDmStore.getState().fetchConversations()
       void useDmCallStore.getState().sync()
       syncMessages()
@@ -123,7 +129,7 @@ export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected
     }
     const onDisconnect = () => {
       setIsConnected(false)
-      markAllStale()
+      markOpenHistoriesStale()
       const wasInCall = !!useVoiceConnectionStore.getState().currentDmCallId
       if (wasInCall) useVoiceConnectionStore.getState().disconnect()
       useDmCallStore.getState().reset()
@@ -294,7 +300,7 @@ export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected
       const resumed = previousVisibility === 'hidden' && visibility === 'visible'
       previousVisibility = visibility
       if (!resumed) return
-      markAllStale()
+      markOpenHistoriesStale()
       if (!socket.connected) {
         socket.connect()
         return

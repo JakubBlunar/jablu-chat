@@ -3,7 +3,7 @@ import type { Message } from '@chat/shared'
 import { create } from 'zustand'
 import { requireMessageTarget, historyErrorKey } from '@/lib/messageHistory'
 import { api, type DmConversation } from '@/lib/api'
-import { CACHE_PAGE_SIZE, dmKey, evictContext, getContext, putContext } from '@/lib/cache/messageCache'
+import { CACHE_PAGE_SIZE, dmKey, evictContext, getContext, putContext, takeCacheDirty } from '@/lib/cache/messageCache'
 import { isForbidden } from '@/lib/cache/isForbidden'
 import { mergeNewerPage, mergeOlderPage, mergeNewestPage, toChronological, trimOldest, trimNewest } from '@/lib/message-pagination'
 import { compareDmConversations } from '@/lib/dmDisplay'
@@ -45,6 +45,7 @@ type DmState = {
 }
 
 let _dmFetchId = 0
+const revalidatingConversations = new Set<string>()
 
 export const useDmStore = create<DmState>((set, _get) => ({
   conversations: [],
@@ -74,6 +75,8 @@ export const useDmStore = create<DmState>((set, _get) => ({
 
   fetchMessages: async (conversationId, cursor, signal) => {
     const fetchId = ++_dmFetchId
+    const key = dmKey(conversationId)
+    if (!cursor) takeCacheDirty(key)
     set({ isLoading: true, messagesError: null })
     try {
       const page = await api.getDmMessages(conversationId, cursor, 50, ...signal ? [signal] as [AbortSignal] : [])
@@ -99,10 +102,11 @@ export const useDmStore = create<DmState>((set, _get) => ({
           isLoading: false,
           loadedForConvId: conversationId
         })
-        putContext(dmKey(conversationId), {
+        putContext(key, {
           messages: chronological,
           hasMore: page.hasMore,
-          hasNewer: false
+          hasNewer: false,
+          stale: takeCacheDirty(key)
         })
       }
     } catch (error) {
@@ -231,8 +235,11 @@ export const useDmStore = create<DmState>((set, _get) => ({
 
   /** See message.store.revalidate. */
   revalidate: async (conversationId) => {
-    if (_get().isLoading) return
+    if (_get().isLoading || revalidatingConversations.has(conversationId)) return
+    const key = dmKey(conversationId)
+    revalidatingConversations.add(conversationId)
     const fetchId = ++_dmFetchId
+    takeCacheDirty(key)
     const idsWhenRequested = new Set(_get().messages.map((m) => m.id))
     try {
       const page = await api.getDmMessages(conversationId, undefined, 50)
@@ -244,11 +251,13 @@ export const useDmStore = create<DmState>((set, _get) => ({
 
       const merged = mergeNewestPage(state.messages, toChronological(page.messages), idsWhenRequested)
       set({ messages: merged, hasMore: page.hasMore, messagesError: null })
-      putContext(dmKey(conversationId), { messages: merged, hasMore: page.hasMore, hasNewer: false })
+      putContext(key, { messages: merged, hasMore: page.hasMore, hasNewer: false, stale: takeCacheDirty(key) })
     } catch (e) {
       if (!isForbidden(e) || _dmFetchId !== fetchId) return
       if (_get().loadedForConvId === conversationId) _get().clearMessages()
-      evictContext(dmKey(conversationId))
+      evictContext(key)
+    } finally {
+      revalidatingConversations.delete(conversationId)
     }
   },
 

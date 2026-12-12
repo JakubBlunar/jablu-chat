@@ -8,6 +8,7 @@ import { useMessageStore } from '@/stores/message.store'
 import { useForumStore } from '@/stores/forum.store'
 import { useThreadStore } from '@/stores/thread.store'
 import { useForumReplyStore } from '@/stores/forumReply.store'
+import { channelKey, dmKey, peekContext } from '@/lib/cache/messageCache'
 
 /** Full messages follow this device's open context; background rooms stay joined. */
 export function useChannelSocketSync(isConnected: boolean) {
@@ -65,10 +66,13 @@ export function useChannelSocketSync(isConnected: boolean) {
       socket.emit('channel:watch', channelId ? { channelId } : {}, (result: { ok?: boolean }) => {
         if (disposed || generation !== subscription || !result?.ok || !channelId) return
         whenReady(useMessageStore, (state) => {
-          if (state.loadedForChannelId === channelId) void state.revalidate(channelId)
+          if (state.loadedForChannelId !== channelId) return
+          const cached = peekContext(channelKey(channelId))
+          if (cached && !cached.stale) return
+          void state.revalidate(channelId)
         })
         whenReady(useForumStore, (state) => {
-          if (state.channelId === channelId) void state.fetchPosts()
+          if (state.channelId === channelId && state.listStale) void state.fetchPosts()
         })
         whenReady(useThreadStore, (state) => {
           if (
@@ -87,7 +91,10 @@ export function useChannelSocketSync(isConnected: boolean) {
       socket.emit('dm:watch', conversationId ? { conversationId } : {}, (result: { ok?: boolean }) => {
         if (disposed || generation !== subscription || !result?.ok || !conversationId) return
         whenReady(useDmStore, (state) => {
-          if (state.loadedForConvId === conversationId) void state.revalidate(conversationId)
+          if (state.loadedForConvId !== conversationId) return
+          const cached = peekContext(dmKey(conversationId))
+          if (cached && !cached.stale) return
+          void state.revalidate(conversationId)
         })
       })
     }

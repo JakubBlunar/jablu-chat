@@ -155,7 +155,22 @@ export function updateContext(
   return true
 }
 
+/** Set while a history request is in flight if a socket event made its snapshot obsolete. */
+const dirtyDuringFetch = new Set<CacheKey>()
+
+export function noteCacheDirty(key: CacheKey): void {
+  dirtyDuringFetch.add(key)
+}
+
+/** Returns whether a socket event invalidated `key` since the last take, then clears that mark. */
+export function takeCacheDirty(key: CacheKey): boolean {
+  const dirty = dirtyDuringFetch.has(key)
+  dirtyDuringFetch.delete(key)
+  return dirty
+}
+
 export function markStale(key: CacheKey): void {
+  noteCacheDirty(key)
   const entry = cache.get(key)
   if (!entry || entry.stale) return
   cache.set(key, { ...entry, stale: true })
@@ -167,6 +182,7 @@ export function markAllStale(): void {
 }
 
 export function evictContext(key: CacheKey): void {
+  noteCacheDirty(key)
   cache.delete(key)
   emit(key, null)
 }
