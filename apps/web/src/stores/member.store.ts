@@ -2,6 +2,8 @@ import type { Role, ServerProfile } from '@chat/shared'
 import { create } from 'zustand'
 import { api } from '@/lib/api'
 import { createActiveResourceRequest } from '@/lib/activeResourceRequest'
+import { hydrateRosterFromDisk } from '@/lib/cache/hydrate'
+import { getRoster, putRoster } from '@/lib/cache/structureCache'
 
 export type Member = {
   userId: string
@@ -126,6 +128,18 @@ function withLiveStatus(members: Member[], statuses: Map<string, string>): Membe
   })
 }
 
+/** A stored roster is a snapshot. Only a status the socket has reported counts as live. */
+function rosterForScreen(members: Member[], statuses: Map<string, string>): Member[] {
+  return members.map((member) => {
+    const live = statuses.get(member.userId)
+    if (live) return { ...member, user: { ...member.user, status: live } }
+    if (!member.user.status) return member
+    const user = { ...member.user }
+    delete user.status
+    return { ...member, user }
+  })
+}
+
 const memberRequests = createActiveResourceRequest<{ members: Member[]; roles: Role[]; nextCursor: string | null }>()
 let rosterLoad: Promise<void> | null = null
 
@@ -152,28 +166,53 @@ export const useMemberStore = create<MemberState>((set, get) => ({
     })
   },
 
-  fetchMembers: (serverId) => memberRequests.run(serverId, async (signal) => {
+  fetchMembers: async (serverId) => {
+    const showCachedRoster = () => {
+      const state = get()
+      const cached = getRoster(serverId)
+      if (state.rosterServerId === serverId && state.members.length > 0) return
+      if (state.rosterServerId === serverId && !cached) return
+      set({
+        members: cached ? rosterForScreen(cached.members as Member[], state.realtimeStatuses) : [],
+        rosterRoles: (cached?.roles as Role[]) ?? [],
+        rosterCursor: cached?.nextCursor ?? null,
+        rosterServerId: serverId,
+        loadedServerId: serverId,
+        isLoading: true
+      })
+    }
+    showCachedRoster()
+    if (!getRoster(serverId)) {
+      await hydrateRosterFromDisk(serverId)
+      // A newer switch happened while this page was being read.
+      if (get().rosterServerId !== serverId) return
+      showCachedRoster()
+    }
+    return memberRequests.run(serverId, async (signal) => {
       const page = await api.get<RosterPage>(`/api/servers/${serverId}/roster`, { signal })
       signal.throwIfAborted()
       return { members: membersFromRoster(page), roles: page.roles, nextCursor: page.nextCursor }
-  }, {
-    start: () => set({ isLoading: true, loadedServerId: serverId, rosterCursor: null }),
-    commit: (page) => {
-      const patched = withLiveStatus(page.members, get().realtimeStatuses)
-      // A slower response for a server the user already left must not replace
-      // the list now on screen.
-      set({
-        members: patched,
-        isLoading: false,
-        rosterServerId: serverId,
-        rosterCursor: page.nextCursor,
-        rosterRoles: page.roles
-      })
-    },
-    fail: () => {
-      set({ isLoading: false })
-    }
-  }),
+    }, {
+      start: () => set({ isLoading: true, loadedServerId: serverId, rosterCursor: null }),
+      commit: (page) => {
+        // A slower response for a server the user already left must not replace
+        // the list now on screen.
+        if (get().rosterServerId !== serverId) return
+        putRoster(serverId, page.members, page.roles, page.nextCursor)
+        set({
+          members: withLiveStatus(page.members, get().realtimeStatuses),
+          isLoading: false,
+          rosterServerId: serverId,
+          rosterCursor: page.nextCursor,
+          rosterRoles: page.roles,
+          loadedServerId: serverId
+        })
+      },
+      fail: () => {
+        if (get().rosterServerId === serverId) set({ isLoading: false })
+      }
+    })
+  },
 
   loadMoreMembers: () => {
     const { rosterCursor, rosterServerId } = get()

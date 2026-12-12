@@ -14,6 +14,8 @@ import { useAuthStore } from './auth.store'
 import { Permission, hasPermission } from '@chat/shared'
 import { hydrateServerStructureFromDisk, hydrateContextFromDisk } from '@/lib/cache/hydrate'
 import { channelKey, dmKey, peekContext } from '@/lib/cache/messageCache'
+import { getChannels, getPermissions } from '@/lib/cache/structureCache'
+import { warmOtherServers } from '@/lib/cache/warmServers'
 import { historyErrorKey, requireMessageTarget, type HistoryErrorKey } from '@/lib/messageHistory'
 import { getSocket } from '@/lib/socket'
 import { useChannelPermissionsStore } from './channel-permissions.store'
@@ -119,6 +121,15 @@ function selectRoute(target: ConversationTarget) {
   }
 }
 
+function visibleServerChannels(serverId: string) {
+  const bits = useChannelPermissionsStore.getState().permissionsMap ?? {}
+  return useChannelStore.getState().channels.filter((channel) => {
+    if (channel.serverId !== serverId) return false
+    const granted = bits[channel.id]
+    return granted === undefined || hasPermission(granted, Permission.VIEW_CHANNEL)
+  })
+}
+
 async function serverChannels(serverId: string, requested: string | undefined, current: () => boolean) {
   const state = useChannelStore.getState()
   if (!navigator.onLine) {
@@ -127,7 +138,7 @@ async function serverChannels(serverId: string, requested: string | undefined, c
       await hydrateServerStructureFromDisk(serverId)
       if (!current() || useAuthStore.getState().user?.id !== owner) return []
       const permissions = useChannelPermissionsStore.getState()
-      if (state.hydrateFromCache(serverId) && permissions.hydrateFromCache(serverId)) {
+      if (permissions.hydrateFromCache(serverId) && state.hydrateFromCache(serverId)) {
         const bits = useChannelPermissionsStore.getState().permissionsMap
         return useChannelStore.getState().channels.filter(channel =>
           channel.serverId === serverId && bits[channel.id] !== undefined && hasPermission(bits[channel.id], Permission.VIEW_CHANNEL)
@@ -135,9 +146,22 @@ async function serverChannels(serverId: string, requested: string | undefined, c
       }
     }
   }
-  const missing =
-    !!requested && !state.channels.some((channel) => channel.id === requested && channel.serverId === serverId)
-  if (state.loadedServerId !== serverId || missing) {
+  const showingRequested =
+    state.loadedServerId === serverId &&
+    (!requested || state.channels.some((channel) => channel.id === requested && channel.serverId === serverId))
+  if (!showingRequested && (!getChannels(serverId) || !getPermissions(serverId))) {
+    await hydrateServerStructureFromDisk(serverId)
+    if (!current()) return []
+  }
+  const known = getChannels(serverId)
+  const knownPermissions = getPermissions(serverId)
+  const latest = useChannelStore.getState()
+  const listed = (channels: { id: string; serverId: string }[] | undefined) =>
+    !!requested && !!channels?.some((channel) => channel.id === requested && channel.serverId === serverId)
+  const inCache = listed(known?.channels)
+  const inView = latest.loadedServerId === serverId && listed(latest.channels)
+  const missing = !!requested && !inCache && !inView
+  if (latest.loadedServerId !== serverId || missing || (inCache && !inView)) {
     void useMemberStore
       .getState()
       .fetchMembers(serverId)
@@ -146,18 +170,23 @@ async function serverChannels(serverId: string, requested: string | undefined, c
       .getState()
       .fetch(serverId)
       .catch(() => {})
+    const permissions = useChannelPermissionsStore.getState()
     const cached =
-      !missing && state.hydrateFromCache(serverId) && useChannelPermissionsStore.getState().hydrateFromCache(serverId)
+      !missing &&
+      !!known &&
+      !!knownPermissions &&
+      permissions.hydrateFromCache(serverId) &&
+      latest.hydrateFromCache(serverId)
     const refresh = Promise.all([
-      state.fetchChannels(serverId),
-      useChannelPermissionsStore.getState().fetchChannelPermissions(serverId)
+      latest.fetchChannels(serverId),
+      permissions.fetchChannelPermissions(serverId)
     ])
     if (cached) void refresh.catch(() => {})
     else await refresh
   } else if (useChannelPermissionsStore.getState().requestedServerId !== serverId) {
     await useChannelPermissionsStore.getState().fetchChannelPermissions(serverId)
   }
-  return current() ? useChannelStore.getState().channels.filter((channel) => channel.serverId === serverId) : []
+  return current() ? visibleServerChannels(serverId) : []
 }
 
 function landingChannel(serverId: string, channels: Channel[]) {
@@ -463,6 +492,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
         }
         recordVisit(target)
         set({ status: empty ? 'empty' : 'ready', isNavigating: false, navigatingToServerId: null })
+        warmOtherServers()
         const outcome: ConversationOutcome = { status: 'opened', path: conversationPath(request, false), target, empty }
         finishPending(id, outcome)
         return outcome

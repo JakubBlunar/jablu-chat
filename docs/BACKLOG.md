@@ -2,15 +2,37 @@
 
 Part of the [Jablu documentation](./README.md).
 
-Jablu is a chat for small communities. Scale work is [parked](#parked-scale)
-until one community outgrows a single server.
+Jablu is a chat for small communities. Switching servers and channels now
+paints the last known sidebar, roster, and forum page, then refreshes them.
+Scale work is [parked](#parked-scale) until one community outgrows a single
+server.
 
 Delivered interaction work lives in the [UX backlog](./UX_BACKLOG.md).
 
+## Instant switches
+
+A switch shows the last known sidebar, member list, and forum page immediately,
+then refreshes them. This stays on the existing memory and IndexedDB cache.
+TanStack Query and SWR were not added: messages are a live log with socket
+reconciliation, and a second cache would be a second source of truth.
+
+What a switch keeps:
+
+- The newest 50 messages of up to 30 conversations stay in memory. IndexedDB
+  keeps 100 of those pages for 7 days, bound to the signed-in account.
+- A previously opened server paints its sidebar from memory or disk, then
+  refreshes it. A channel the cached permissions hide stays hidden.
+- Each server keeps its own first roster page. Presence comes from the socket.
+- After the open channel is settled, the other sidebar servers are refreshed
+  in the background. Hovering a server starts the same work and does not
+  change the open channel.
+- A forum reopens on its last unfiltered page. Search, tags, and another
+  filter wait for the network.
+
 ## Completed in December 2026
 
-The architecture review below was implemented and committed. The long specs are
-removed so this list stays the remaining work.
+Shipped work is listed here. The long specs are removed. CACHE-001 through
+CACHE-004 are in the working tree and are not committed yet.
 
 | ID | What shipped | Commit |
 | --- | --- | --- |
@@ -28,6 +50,10 @@ removed so this list stays the remaining work.
 | COMM-004 | A server profile can hold a note, timezone, sentence, and picture | `eea5c47` |
 | COMM-006 | A text or forum channel can show one short note | `eea5c47` |
 | COMM-007 | A forum post can mark one reply as the answer | `eea5c47` |
+| CACHE-001 | A known server paints its sidebar before the channel request finishes | working tree |
+| CACHE-002 | Each server keeps its own first roster page | working tree |
+| CACHE-003 | Idle and hover warm the other servers without changing the open channel | working tree |
+| CACHE-004 | A forum reopens on its last unfiltered page | working tree |
 
 The three reads left after the architecture review were measured on 12 December
 2026 and left in place. On the local database the largest server has 13

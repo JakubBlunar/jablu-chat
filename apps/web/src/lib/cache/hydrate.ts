@@ -1,14 +1,18 @@
-import type { Channel, ChannelCategory, Message } from '@chat/shared'
+import type { Channel, ChannelCategory, ForumPost, ForumSortOrder, Message } from '@chat/shared'
 import { cacheSession, readMessages, readStructure } from './db'
 import { pendingDiskWrite } from './messageDiskMirror'
 import { onCacheChange, onDiskContextMutation, type CacheKey, peekContext, putContext } from './messageCache'
 import {
   getChannels,
+  getForumPage,
   getPermissions,
+  getRoster,
   getServerList,
   onStructureChange,
   putChannels,
+  putForumPage,
   putPermissions,
+  putRoster,
   putServerList
 } from './structureCache'
 
@@ -98,6 +102,32 @@ export async function hydrateServerStructureFromDisk(serverId: string): Promise<
       putPermissions(serverId, permissions)
     }
   })
+}
+
+type StoredRoster = { members: unknown[]; roles: unknown[]; nextCursor: string | null }
+type StoredForumPage = {
+  posts: ForumPost[]
+  hasMore: boolean
+  nextCursor: string | null
+  sortOrder: ForumSortOrder
+}
+
+/** Load one server's first roster page, without clobbering a newer copy. */
+export async function hydrateRosterFromDisk(serverId: string): Promise<void> {
+  if (getRoster(serverId)) return
+  const session = cacheSession()
+  const roster = await readStructure<StoredRoster>(`roster:${serverId}`)
+  if (session !== cacheSession() || !roster || getRoster(serverId)) return
+  withoutPersisting(() => putRoster(serverId, roster.members, roster.roles, roster.nextCursor))
+}
+
+/** Load one forum's last unfiltered page, without clobbering a newer copy. */
+export async function hydrateForumPageFromDisk(channelId: string): Promise<void> {
+  if (getForumPage(channelId)) return
+  const session = cacheSession()
+  const page = await readStructure<StoredForumPage>(`forum:${channelId}`)
+  if (session !== cacheSession() || !page || !Array.isArray(page.posts) || getForumPage(channelId)) return
+  withoutPersisting(() => putForumPage(channelId, page.posts, page.hasMore, page.nextCursor, page.sortOrder))
 }
 
 export async function hydrateServerListFromDisk(): Promise<void> {

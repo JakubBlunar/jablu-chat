@@ -1,3 +1,4 @@
+import { clearStructureCache, putRoster } from '@/lib/cache/structureCache'
 import { useMemberStore, getTopRole, getRoleColor } from './member.store'
 import type { Member } from './member.store'
 import type { Role } from '@chat/shared'
@@ -47,8 +48,12 @@ function resetStore() {
     onlineUserIds: new Set(),
     realtimeStatuses: new Map(),
     isLoading: false,
-    loadedServerId: null
+    loadedServerId: null,
+    rosterServerId: null,
+    rosterCursor: null,
+    rosterRoles: []
   })
+  clearStructureCache(false)
 }
 
 beforeEach(() => {
@@ -265,6 +270,55 @@ describe('useMemberStore', () => {
       expect(useMemberStore.getState().loadedServerId).toBe('s2')
       expect(useMemberStore.getState().members).toHaveLength(1)
       expect(useMemberStore.getState().members[0].userId).toBe('u2')
+    })
+
+    it('shows the next server’s cached page instead of the previous server’s names', () => {
+      useMemberStore.setState({
+        members: [makeMember({ userId: 'u1', serverId: 's1' })],
+        rosterServerId: 's1'
+      })
+      putRoster('s2', [makeMember({
+        userId: 'u2',
+        serverId: 's2',
+        user: { id: 'u2', username: 'bob', displayName: null, avatarUrl: null, bio: null, status: 'online' }
+      })], [], null)
+      mockGet.mockReturnValue(new Promise(() => {}))
+
+      void useMemberStore.getState().fetchMembers('s2')
+
+      expect(useMemberStore.getState().members.map((member) => member.userId)).toEqual(['u2'])
+      expect(useMemberStore.getState().members[0].user.status).toBeUndefined()
+    })
+
+    it('clears the previous server when the next one has no cached page', () => {
+      useMemberStore.setState({
+        members: [makeMember({ userId: 'u1', serverId: 's1' })],
+        rosterServerId: 's1'
+      })
+      mockGet.mockReturnValue(new Promise(() => {}))
+
+      void useMemberStore.getState().fetchMembers('s2')
+
+      expect(useMemberStore.getState().members).toEqual([])
+      expect(useMemberStore.getState().rosterServerId).toBe('s2')
+    })
+
+    it('keeps a live status the socket has already reported', () => {
+      useMemberStore.setState({
+        members: [makeMember()],
+        rosterServerId: 's1',
+        realtimeStatuses: new Map([['u2', 'dnd']])
+      })
+      putRoster('s2', [makeMember({
+        userId: 'u2',
+        serverId: 's2',
+        user: { id: 'u2', username: 'bob', displayName: null, avatarUrl: null, bio: null, status: 'online' }
+      })], [], null)
+      mockGet.mockReturnValue(new Promise(() => {}))
+
+      void useMemberStore.getState().fetchMembers('s2')
+
+      expect(useMemberStore.getState().members[0].user.status).toBe('dnd')
     })
 
     it('resets isLoading on error', async () => {

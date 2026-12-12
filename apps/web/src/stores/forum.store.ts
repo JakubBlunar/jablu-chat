@@ -1,6 +1,8 @@
 import type { ForumPost, ForumTag, ForumLayout, ForumSortOrder } from '@chat/shared'
 import { create } from 'zustand'
 import { api } from '@/lib/api'
+import { hydrateForumPageFromDisk } from '@/lib/cache/hydrate'
+import { forumChannelIds, getForumPage, putForumPage } from '@/lib/cache/structureCache'
 import { useForumReplyStore } from './forumReply.store'
 
 interface ForumState {
@@ -63,6 +65,22 @@ function matchesPost(post: ForumPost, state: ForumState) {
   )
 }
 
+function isDefaultForumQuery(state: Pick<ForumState, 'answerFilter' | 'activeTagIds' | 'searchQuery'>) {
+  return state.answerFilter === 'all' && state.activeTagIds.length === 0 && !state.searchQuery.trim()
+}
+
+function rememberForumPage(channelId: string, posts: ForumPost[], hasMore: boolean, nextCursor: string | null, sortOrder: ForumSortOrder) {
+  putForumPage(channelId, posts, hasMore, nextCursor, sortOrder)
+}
+
+function patchForumPage(channelId: string, edit: (posts: ForumPost[]) => ForumPost[]) {
+  const page = getForumPage(channelId)
+  if (!page) return
+  const posts = edit(page.posts)
+  if (posts.length === page.posts.length && posts.every((post, index) => post === page.posts[index])) return
+  putForumPage(channelId, posts, page.hasMore, page.nextCursor, page.sortOrder, page.updatedAt)
+}
+
 function postParams(sort: ForumSortOrder, tags: string[], query: string, answered: 'all' | 'open' | 'answered') {
   const params = new URLSearchParams({ sort })
   if (answered !== 'all') params.set('answered', answered)
@@ -90,13 +108,19 @@ export const useForumStore = create<ForumState>((set, get) => ({
 
   init: (channelId, defaultLayout, defaultSortOrder) => {
     const prev = get()
-    if (prev.channelId === channelId) return
+    if (prev.channelId === channelId) {
+      void get().fetchPosts()
+      return
+    }
     clearTimeout(queryTimer)
+    const sortOrder = defaultSortOrder ?? 'latest_activity'
+    const cached = getForumPage(channelId)
+    const reusable = cached?.sortOrder === sortOrder ? cached : null
     set({
       channelId,
-      posts: [],
+      posts: reusable?.posts ?? [],
       tags: [],
-      sortOrder: defaultSortOrder ?? 'latest_activity',
+      sortOrder,
       answerFilter: 'all',
       activeTagIds: [],
       searchQuery: '',
@@ -104,11 +128,20 @@ export const useForumStore = create<ForumState>((set, get) => ({
       layout: defaultLayout ?? 'list',
       currentPostId: null,
       isLoading: true,
-      hasMore: false,
-      nextCursor: null
+      hasMore: reusable?.hasMore ?? false,
+      nextCursor: reusable?.nextCursor ?? null
     })
     get().fetchTags(channelId)
-    get().fetchPosts()
+    void get().fetchPosts()
+    if (!reusable) {
+      void hydrateForumPageFromDisk(channelId).then(() => {
+        const page = getForumPage(channelId)
+        const state = get()
+        if (!page || page.sortOrder !== sortOrder || state.channelId !== channelId || !isDefaultForumQuery(state)) return
+        if (state.posts.length > 0) return
+        set({ posts: page.posts, hasMore: page.hasMore, nextCursor: page.nextCursor })
+      })
+    }
   },
 
   markListStale: () => {
@@ -123,7 +156,14 @@ export const useForumStore = create<ForumState>((set, get) => ({
     clearTimeout(queryTimer)
     listDirty = false
     listInvalidated = false
-    set({ isLoading: true, listError: false, posts: [], hasMore: false, nextCursor: null })
+    const cached = getForumPage(channelId)
+    const keep =
+      isDefaultForumQuery(get()) && get().posts.length > 0 && cached?.sortOrder === sortOrder
+    set({
+      isLoading: true,
+      listError: false,
+      ...(keep ? {} : { posts: [], hasMore: false, nextCursor: null })
+    })
     try {
       const params = postParams(sortOrder, activeTagIds, get().searchQuery, answerFilter)
       params.set('limit', '25')
@@ -141,13 +181,17 @@ export const useForumStore = create<ForumState>((set, get) => ({
       const stale = listDirty || listInvalidated
       listDirty = false
       listInvalidated = false
+      const nextCursor = result.nextCursor ?? null
       set({
         posts: result.posts,
         hasMore: result.hasMore,
-        nextCursor: result.nextCursor ?? null,
+        nextCursor,
         isLoading: false,
         listStale: stale
       })
+      if (isDefaultForumQuery(get()) && get().channelId === channelId && get().sortOrder === sortOrder) {
+        rememberForumPage(channelId, result.posts, result.hasMore, nextCursor, sortOrder)
+      }
     } catch {
       if (request !== pageRequest) return
       set({ isLoading: false, listError: true, listStale: true })
@@ -211,6 +255,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
       tagIds,
       attachmentIds
     })
+    patchForumPage(channelId, (posts) => (posts.some((item) => item.id === post.id) ? posts : [post, ...posts]))
     set((s) => {
       if (!matchesPost(post, s) || s.posts.some((p) => p.id === post.id)) return s
       return { posts: [post, ...s.posts] }
@@ -267,7 +312,11 @@ export const useForumStore = create<ForumState>((set, get) => ({
 
   addPost: (post) => {
     listDirty = true
+    if (post.channelId) {
+      patchForumPage(post.channelId, (posts) => (posts.some((item) => item.id === post.id) ? posts : [post, ...posts]))
+    }
     set((s) => {
+      if (s.channelId && post.channelId && s.channelId !== post.channelId) return s
       if (!matchesPost(post, s) || s.posts.some((p) => p.id === post.id)) return s
       return { posts: [post, ...s.posts] }
     })
@@ -275,21 +324,29 @@ export const useForumStore = create<ForumState>((set, get) => ({
 
   updatePost: (post) => {
     listDirty = true
-    set((s) => ({
-      posts: s.posts.flatMap((p) => (p.id !== post.id ? [p] : matchesPost(post, s) ? [post] : []))
-    }))
+    if (post.channelId) {
+      patchForumPage(post.channelId, (posts) => posts.map((item) => (item.id === post.id ? post : item)))
+    }
+    set((s) => {
+      if (s.channelId && post.channelId && s.channelId !== post.channelId) return s
+      return {
+        posts: s.posts.flatMap((p) => (p.id !== post.id ? [p] : matchesPost(post, s) ? [post] : []))
+      }
+    })
   },
 
   updateReplyCount: (postId, replyCount, lastActivityAt) => {
-    set((s) => ({
-      posts: s.posts.map((p) =>
-        p.id === postId ? { ...p, replyCount, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}) } : p
-      )
-    }))
+    const apply = (post: ForumPost) =>
+      post.id === postId ? { ...post, replyCount, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}) } : post
+    for (const channelId of forumChannelIds()) patchForumPage(channelId, (posts) => posts.map(apply))
+    set((s) => ({ posts: s.posts.map(apply) }))
   },
 
   removePost: (postId) => {
     listDirty = true
+    for (const channelId of forumChannelIds()) {
+      patchForumPage(channelId, (posts) => posts.filter((post) => post.id !== postId))
+    }
     set((s) => ({
       posts: s.posts.filter((p) => p.id !== postId),
       currentPostId: s.currentPostId === postId ? null : s.currentPostId

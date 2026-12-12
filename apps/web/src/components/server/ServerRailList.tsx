@@ -17,6 +17,7 @@ import {
 import { CountBadge } from '@/components/ui/CountBadge'
 import { Spinner } from '@/components/ui/Spinner'
 import { resolveMediaUrl } from '@/lib/api'
+import { warmServer } from '@/lib/cache/warmServers'
 import { serverInitial } from './serverInitial'
 import { applyLayoutDrop, moveServer } from '@/lib/serverLayout'
 import type { ContextMenuItem } from '@/components/ui/ContextMenu'
@@ -38,7 +39,8 @@ function RailItem({
   onClick,
   expanded,
   server,
-  menuItems
+  menuItems,
+  onMouseEnter
 }: {
   id: string
   disabled: boolean
@@ -50,6 +52,7 @@ function RailItem({
   expanded?: boolean
   server?: Server
   menuItems?: ContextMenuItem[]
+  onMouseEnter?: () => void
 }) {
   const drag = useDraggable({ id, disabled })
   const count = (badge?.mentions ?? 0) + (badge?.notifications ?? 0)
@@ -79,6 +82,7 @@ function RailItem({
       }}
       className={`group/pill relative flex w-full justify-center ${drag.isDragging ? 'opacity-30' : ''}`}
       data-server-unread={badge?.unread ? 'true' : undefined}
+      onMouseEnter={onMouseEnter}
     >
       <span
         aria-hidden
@@ -241,6 +245,7 @@ export function ServerRailList({
         ]}
         active={activeServerId === serverId}
         badge={badgeForServer(serverId)}
+        onMouseEnter={() => warmServer(server.id)}
         onClick={() => onServerClick(server)}
       >
         {server.iconUrl ? (

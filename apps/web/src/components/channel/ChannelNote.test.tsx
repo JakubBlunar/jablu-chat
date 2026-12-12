@@ -26,7 +26,7 @@ const channel = {
 beforeEach(() => {
   useAuthStore.setState({ user: { id: 'me', username: 'me' } } as never)
   useServerStore.setState({
-    servers: [{ id: 'server-1', name: 'Test', iconUrl: null, ownerId: 'owner', createdAt: '' }],
+    servers: [{ id: 'server-1', name: 'Test', iconUrl: null, ownerId: 'owner', createdAt: '', memberCount: 1 }],
     currentServerId: 'server-1'
   })
   useMemberStore.setState({
@@ -36,7 +36,7 @@ beforeEach(() => {
         serverId: 'server-1',
         roleIds: [],
         joinedAt: '',
-        roles: [{ id: 'r', name: 'member', permissions: '0', position: 0, serverId: 'server-1', isDefault: true, isAdmin: false }],
+        roles: [{ id: 'r', name: 'member', permissions: '0', position: 0, serverId: 'server-1', isDefault: true, isAdmin: false, color: null, selfAssignable: false, createdAt: '' }],
         user: { id: 'me', username: 'me', displayName: null, avatarUrl: null, bio: null }
       }
     ]

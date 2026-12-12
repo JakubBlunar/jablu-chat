@@ -5,6 +5,7 @@ import { channelKey, clearCache, markAllStale, peekContext } from '@/lib/cache/m
 import { clearStructureCache } from '@/lib/cache/structureCache'
 import { FakeApi, seedMessages } from '@/test/fakeApi'
 import { makeMessage, resetMsgSeq } from '@/test/factories'
+import { waitFor } from '@testing-library/react'
 
 const mockApiHolder: { current: FakeApi | null } = { current: null }
 
@@ -22,7 +23,7 @@ jest.mock('@/lib/notifications', () => ({
   showNotification: jest.fn()
 }))
 
-import { initCacheDb, resetDbForTests, writeMessages } from '@/lib/cache/db'
+import { initCacheDb, resetDbForTests, writeMessages, writeStructure } from '@/lib/cache/db'
 import { createChannelHandlers } from '@/hooks/socket/channelHandlers'
 import { useAuthStore } from './auth.store'
 import { useChannelPermissionsStore } from './channel-permissions.store'
@@ -289,5 +290,28 @@ describe('access revoked while the app was closed', () => {
     expect(peekContext(channelKey('a-general'))).toBeNull()
     expect(api.countFor('/api/servers/srv-a/channels')).toBe(1)
     expect(api.countFor('/api/servers/srv-a/channel-permissions')).toBe(1)
+  })
+})
+
+describe('a server visited in an earlier session', () => {
+  it('paints channel names from disk before the channel request finishes', async () => {
+    await initCacheDb('me')
+    await writeStructure('channels:srv-a', {
+      channels: [{ id: 'a-general', serverId: 'srv-a', name: 'general', type: 'text', position: 0, createdAt: '' }],
+      categories: []
+    })
+    await writeStructure('permissions:srv-a', { 'a-general': '4096' })
+    clearStructureCache(false)
+    useChannelStore.setState({ channels: [], categories: [], loadedServerId: null, currentChannelId: null, isLoading: false })
+    useChannelPermissionsStore.setState({ permissionsMap: {}, loadedServerId: null, requestedServerId: null })
+    api.defer('/api/servers/srv-a/channels')
+
+    const pending = goToChannel('srv-a', 'a-general')
+
+    await waitFor(() => expect(useChannelStore.getState().channels.map((channel) => channel.id)).toEqual(['a-general']))
+    expect(api.countFor('/api/servers/srv-a/channels')).toBe(1)
+    api.release('/api/servers/srv-a/channels')
+    await pending
+    expect(useChannelStore.getState().channels.map((channel) => channel.id)).toContain('a-general')
   })
 })

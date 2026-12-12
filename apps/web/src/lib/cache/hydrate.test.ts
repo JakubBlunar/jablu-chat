@@ -1,8 +1,8 @@
 import { makeMessage } from '@/test/factories'
 import { cacheSession, readMessages, readStructure } from './db'
-import { hydrateContextFromDisk, hydrateServerStructureFromDisk, hydrateServerListFromDisk } from './hydrate'
+import { hydrateContextFromDisk, hydrateForumPageFromDisk, hydrateRosterFromDisk, hydrateServerStructureFromDisk, hydrateServerListFromDisk } from './hydrate'
 import { clearCache, peekContext, putContext } from './messageCache'
-import { clearStructureCache, evictServer, getPermissions, getServerList, putServerList } from './structureCache'
+import { clearStructureCache, evictServer, getForumPage, getPermissions, getRoster, getServerList, putForumPage, putServerList } from './structureCache'
 
 jest.mock('./db', () => ({ cacheSession: jest.fn(), readMessages: jest.fn(), readStructure: jest.fn() }))
 
@@ -37,6 +37,21 @@ it('discards a pending history read across sign-out and immediate reauthenticati
   const reading = hydrateContextFromDisk(key)
   expect(await reading).toBe(false)
   expect(peekContext(key)).toBeNull()
+})
+
+it('loads a forum page and a roster from disk without replacing a newer copy', async () => {
+  jest.mocked(readStructure).mockImplementation(async (key) => {
+    if (key === 'forum:ch') return { posts: [{ id: 'disk' }], hasMore: false, nextCursor: null, sortOrder: 'latest_activity' }
+    if (key === 'roster:srv') return { members: [{ userId: 'disk' }], roles: [], nextCursor: null }
+    return null
+  })
+  const forum = hydrateForumPageFromDisk('ch')
+  const roster = hydrateRosterFromDisk('srv')
+  putForumPage('ch', [{ id: 'live' }] as never, false, null, 'latest_activity')
+  await forum
+  await roster
+  expect(getForumPage('ch')?.posts).toEqual([{ id: 'live' }])
+  expect(getRoster('srv')?.members).toEqual([{ userId: 'disk' }])
 })
 
 it('discards permission data read just before a server was evicted', async () => {

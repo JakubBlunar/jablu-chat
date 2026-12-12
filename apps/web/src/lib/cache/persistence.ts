@@ -3,7 +3,7 @@ import { isDesktop } from '@/lib/desktop'
 import { clearCacheDb, deleteStructure, initCacheDb, retireCacheSession, writeStructure } from './db'
 import { isHydrating } from './hydrate'
 import { startMessageMirror } from './messageDiskMirror'
-import { getChannels, getPermissions, getServerList, onStructureChange, type StructureKind } from './structureCache'
+import { getChannels, getForumPage, getPermissions, getRoster, getServerList, onStructureChange, type StructureKind } from './structureCache'
 
 /** Longest a write may sit unflushed when the browser never goes idle. */
 const FLUSH_TIMEOUT_MS = 2000
@@ -57,6 +57,16 @@ function readStructureFromMemory(key: string): unknown | null {
     return entry ? { channels: entry.channels, categories: entry.categories } : null
   }
   if (kind === 'permissions') return getPermissions(serverId)?.permissions ?? null
+  if (kind === 'roster') {
+    const entry = getRoster(serverId)
+    return entry ? { members: entry.members, roles: entry.roles, nextCursor: entry.nextCursor } : null
+  }
+  if (kind === 'forum') {
+    const entry = getForumPage(serverId)
+    return entry
+      ? { posts: entry.posts, hasMore: entry.hasMore, nextCursor: entry.nextCursor, sortOrder: entry.sortOrder }
+      : null
+  }
   return null
 }
 

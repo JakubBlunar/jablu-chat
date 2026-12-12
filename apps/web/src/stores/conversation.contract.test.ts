@@ -17,7 +17,14 @@ import { clearStructureCache } from '@/lib/cache/structureCache'
 import { makeChannel, makeMessage } from '@/test/factories'
 
 jest.mock('@/lib/socket', () => ({ getSocket: () => ({ emit: jest.fn() }) }))
-jest.mock('@/lib/cache/hydrate', () => ({ hydrateContextFromDisk: jest.fn().mockResolvedValue(false) }))
+jest.mock('@/lib/cache/hydrate', () => ({
+  hydrateContextFromDisk: jest.fn().mockResolvedValue(false),
+  hydrateServerStructureFromDisk: jest.fn().mockResolvedValue(undefined),
+  hydrateRosterFromDisk: jest.fn().mockResolvedValue(undefined),
+  hydrateForumPageFromDisk: jest.fn().mockResolvedValue(undefined),
+  hydrateServerListFromDisk: jest.fn().mockResolvedValue(undefined),
+  isHydrating: () => false
+}))
 jest.mock('@/lib/api', () => ({
   api: { get: jest.fn(), getDmMessages: jest.fn(), getDmMessagesAround: jest.fn(), getThreadMessages: jest.fn() }
 }))

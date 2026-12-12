@@ -13,7 +13,7 @@ work.
 | [Notifications](./NOTIFICATIONS.md) | Engagement, preferences, durable records, push, fan-out limits and regression tests |
 | [Direct conversations](./CONVERSATIONS.md) | DM media, search, personal controls and group management |
 | [Message navigation audit](./MESSAGE_NAVIGATION_AUDIT.md) | Shared navigation API, ownership guards, jump entry points and local regression coverage |
-| [Backlog](./BACKLOG.md) | Small-community features to build next, plus parked scale work |
+| [Backlog](./BACKLOG.md) | Shipped switch cache, plus parked scale work |
 | [UX backlog](./UX_BACKLOG.md) | Implemented interaction improvements, including the December 2026 server settings pass |
 | [Web reuse audit](./WEB_REUSE_AUDIT.md) | Shared UI adoption, and the December 2026 list of remaining control copies |
 

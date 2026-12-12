@@ -1,3 +1,4 @@
+import { clearStructureCache, getForumPage, putForumPage } from '@/lib/cache/structureCache'
 import { useForumStore } from './forum.store'
 
 jest.mock('@/lib/api', () => ({
@@ -38,6 +39,7 @@ function resetStore() {
 
 beforeEach(() => {
   resetStore()
+  clearStructureCache(false)
   jest.clearAllMocks()
 })
 
@@ -54,12 +56,51 @@ describe('forum.store', () => {
       expect(mockGet).toHaveBeenCalled()
     })
 
-    it('no-ops when channelId is the same', () => {
-      useForumStore.setState({ channelId: 'ch-forum' })
+    it('revalidates the same forum without dropping the page on screen', () => {
+      const posts = [{ id: 'p1', channelId: 'ch-forum' }]
+      putForumPage('ch-forum', posts as never, false, null, 'latest_activity')
+      useForumStore.setState({
+        channelId: 'ch-forum',
+        posts: posts as never,
+        sortOrder: 'latest_activity',
+        answerFilter: 'all',
+        activeTagIds: [],
+        searchQuery: ''
+      })
+      mockGet.mockReturnValue(new Promise(() => {}))
 
       useForumStore.getState().init('ch-forum')
 
-      expect(mockGet).not.toHaveBeenCalled()
+      expect(mockGet).toHaveBeenCalled()
+      expect(useForumStore.getState().posts).toEqual(posts)
+    })
+
+    it('paints a cached default page before the list request finishes', () => {
+      putForumPage('ch-forum', [{ id: 'cached', channelId: 'ch-forum' }] as never, false, null, 'latest_activity')
+      mockGet.mockImplementation((url: string) =>
+        String(url).includes('/posts') ? new Promise(() => {}) : Promise.resolve([])
+      )
+
+      useForumStore.getState().init('ch-forum')
+
+      expect(useForumStore.getState().posts.map((post) => post.id)).toEqual(['cached'])
+    })
+
+    it('does not show the unfiltered cache when a filter is selected', () => {
+      putForumPage('ch-forum', [{ id: 'cached', channelId: 'ch-forum' }] as never, true, null, 'latest_activity')
+      useForumStore.setState({
+        channelId: 'ch-forum',
+        posts: [{ id: 'cached' }] as never,
+        sortOrder: 'latest_activity',
+        answerFilter: 'all',
+        activeTagIds: [],
+        searchQuery: ''
+      })
+      mockGet.mockReturnValue(new Promise(() => {}))
+
+      useForumStore.getState().setAnswerFilter('open')
+
+      expect(useForumStore.getState().posts).toEqual([])
     })
 
     it('uses default layout and sort order', () => {
@@ -216,6 +257,21 @@ describe('forum.store', () => {
 
       expect(useForumStore.getState().currentPostId).toBeNull()
       expect(mockClearMessages).toHaveBeenCalled()
+    })
+  })
+
+  describe('cached page', () => {
+    it('keeps a socket update on the cached copy', () => {
+      putForumPage('ch-forum', [{ id: 'p1', channelId: 'ch-forum', title: 'Old', replyCount: 0 }] as never, false, null, 'latest_activity')
+
+      useForumStore.getState().updatePost({ id: 'p1', channelId: 'ch-forum', title: 'New' } as never)
+      useForumStore.getState().addPost({ id: 'p2', channelId: 'ch-forum', title: 'Live' } as never)
+      useForumStore.getState().updateReplyCount('p1', 3)
+      useForumStore.getState().removePost('p2')
+
+      const posts = getForumPage('ch-forum')?.posts ?? []
+      expect(posts.map((post) => post.id)).toEqual(['p1'])
+      expect(posts[0]).toMatchObject({ title: 'New', replyCount: 3 })
     })
   })
 
