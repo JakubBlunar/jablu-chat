@@ -368,6 +368,15 @@ export function InboxActivity({ onNavigate }: { onNavigate: () => void }) {
               const notice = author ? { ...n, payload: { ...n.payload, authorName: memberDisplayName(author) } } : n
               const unseenReaction = n.kind === 'reaction' && !n.readAt
               const markReadLabel = t(n.kind === 'reaction' ? 'inboxMarkSeen' : 'inboxMarkRead')
+              const stampLabel = (
+                <time
+                  dateTime={stamp}
+                  title={formatFullDateTime(stamp)}
+                  className="shrink-0 text-[11px] text-gray-500"
+                >
+                  {formatSmartTimestamp(stamp)}
+                </time>
+              )
               return (
                 <Fragment key={n.id}>
                   {newDay && (
@@ -391,23 +400,20 @@ export function InboxActivity({ onNavigate }: { onNavigate: () => void }) {
                         {iconFor(n.kind)}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                          {context && (
+                        {context ? (
+                          <span className="flex min-w-0 items-baseline justify-between gap-x-3">
                             <span className="min-w-0 truncate text-[11px] font-medium text-gray-400">{context}</span>
-                          )}
-                          <time
-                            dateTime={stamp}
-                            title={formatFullDateTime(stamp)}
-                            className="ml-auto shrink-0 text-[11px] text-gray-500"
-                          >
-                            {formatSmartTimestamp(stamp)}
-                          </time>
-                        </span>
-                        <span className={`break-words text-sm leading-5 ${n.readAt || unseenReaction ? 'font-medium text-gray-200' : 'font-semibold text-white'}`}>
-                          {unseenReaction && (
-                            <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full bg-primary align-middle" />
-                          )}
-                          {titleFor(notice, t, i18n.language)}
+                            {stampLabel}
+                          </span>
+                        ) : null}
+                        <span className="flex min-w-0 items-start justify-between gap-x-3">
+                          <span className={`min-w-0 flex-1 break-words text-sm leading-5 ${n.readAt || unseenReaction ? 'font-medium text-gray-200' : 'font-semibold text-white'}`}>
+                            {unseenReaction && (
+                              <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full bg-primary align-middle" />
+                            )}
+                            {titleFor(notice, t, i18n.language)}
+                          </span>
+                          {context ? null : stampLabel}
                         </span>
                         {snippet ? (
                           <span className="line-clamp-2 break-words text-[13px] leading-5 text-gray-400">
