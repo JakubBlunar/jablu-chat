@@ -19,7 +19,31 @@ type Context = {
   name: string
   serverName: string | null
   muted: boolean
+  markedUnread: boolean
   lastReadAt: Date
+}
+type ConversationMember = {
+  userId: string
+  muted: boolean
+  joinedAt: Date
+  markedUnread: boolean
+  user?: { username: string; displayName: string | null }
+}
+
+function dmConversationName(
+  groupName: string | null,
+  members: Array<{ userId: string; user?: { username: string; displayName: string | null } }>,
+  userId: string
+): string {
+  const member = members.find((entry) => entry.userId === userId)
+  const others = members.filter((entry) => entry.userId !== userId)
+    .flatMap((entry) => entry.user ? [entry.user.displayName || entry.user.username] : [])
+  return groupName || others.join(', ') || member?.user?.displayName || member?.user?.username || ''
+}
+
+/** UTC wall time, matching `timestamp` columns stored without a time zone. */
+function timestampText(date: Date): string {
+  return date.toISOString().replace('T', ' ').replace('Z', '')
 }
 const messageSelect = {
   id: true, channelId: true, directConversationId: true, threadParentId: true,
@@ -56,7 +80,12 @@ export class InboxService {
     })
   }
 
-  private async contexts(userId: string, targets?: InboxTarget[]): Promise<Map<string, Context>> {
+  private async contexts(userId: string, targets?: InboxTarget[], options?: { names?: boolean }): Promise<Map<string, Context>> {
+    const names = options?.names !== false
+    const memberSelect = {
+      userId: true, muted: true, joinedAt: true, markedUnread: true,
+      ...(names ? { user: { select: { username: true, displayName: true } } } : {})
+    }
     const [channels, dms] = await Promise.all([
       this.prisma.channel.findMany({
         where: {
@@ -79,10 +108,7 @@ export class InboxService {
         },
         select: {
           id: true, groupName: true,
-          members: { select: {
-            userId: true, muted: true, joinedAt: true,
-            user: { select: { username: true, displayName: true } }
-          } },
+          members: names ? { select: memberSelect } : { where: { userId }, select: memberSelect },
           readStates: { where: { userId }, select: { lastReadAt: true } }
         }
       })
@@ -97,23 +123,40 @@ export class InboxService {
       if (!ids.has(ch.id) || !member) continue
       result.set(`channel:${ch.id}`, {
         mode: 'channel', id: ch.id, serverId: ch.serverId, name: ch.name,
-        serverName: ch.server.name,
+        serverName: ch.server.name, markedUnread: false,
         muted: (ch.notifPreferences[0]?.level ?? member.notifLevel) === 'none',
         lastReadAt: ch.readStates[0]?.lastReadAt ?? member.joinedAt
       })
     }
     for (const dm of dms) {
-      const member = dm.members.find((m) => m.userId === userId)
+      const members = dm.members as ConversationMember[]
+      const member = members.find((entry) => entry.userId === userId)
       if (!member) continue
       result.set(`dm:${dm.id}`, {
         mode: 'dm', id: dm.id, serverId: null, serverName: null,
-        name: dm.groupName || dm.members.filter((m) => m.userId !== userId)
-          .map((m) => m.user.displayName || m.user.username).join(', ') ||
-          member.user.displayName || member.user.username,
-        muted: member.muted, lastReadAt: dm.readStates[0]?.lastReadAt ?? member.joinedAt
+        name: dmConversationName(dm.groupName, members, userId),
+        muted: member.muted, markedUnread: member.markedUnread,
+        lastReadAt: dm.readStates[0]?.lastReadAt ?? member.joinedAt
       })
     }
     return result
+  }
+
+  private async hydrateDmNames(userId: string, contexts: Map<string, Context>, ids: string[]) {
+    const pending = [...new Set(ids)]
+    if (pending.length === 0) return
+    const dms = await this.prisma.directConversation.findMany({
+      where: { id: { in: pending }, members: { some: { userId } } },
+      select: {
+        id: true, groupName: true,
+        members: { select: { userId: true, user: { select: { username: true, displayName: true } } } }
+      }
+    })
+    for (const dm of dms) {
+      const ctx = contexts.get(`dm:${dm.id}`)
+      if (!ctx) continue
+      ctx.name = dmConversationName(dm.groupName, dm.members, userId)
+    }
   }
 
   private async messages(ids: string[]): Promise<Map<string, MessageRow>> {
@@ -201,6 +244,47 @@ export class InboxService {
         ORDER BY m.created_at DESC LIMIT 1
       ) latest ON true
       WHERE u.count > 0 OR c.marked_unread
+    `
+  }
+
+  /**
+   * Latest activity for every unmuted conversation. One index lookup each;
+   * the 100-message cap stays in `unread` and runs only for the page.
+   */
+  private async unreadActivity(userId: string, contexts: Map<string, Context>, at: Date): Promise<UnreadRow[]> {
+    const channels = [...contexts.values()].filter((ctx) => ctx.mode === 'channel' && !ctx.muted)
+    const dms = [...contexts.values()].filter((ctx) => ctx.mode === 'dm' && !ctx.muted)
+    if (channels.length === 0 && dms.length === 0) return []
+    return this.prisma.$queryRaw<UnreadRow[]>`
+      WITH contexts AS (
+        SELECT 'channel'::text AS mode, u.id, u.cutoff::timestamp AS cutoff, false AS marked_unread
+        FROM unnest(${channels.map((ctx) => ctx.id)}::text[], ${channels.map((ctx) => timestampText(ctx.lastReadAt))}::text[])
+          AS u(id, cutoff)
+        UNION ALL
+        SELECT 'dm'::text, u.id, u.cutoff::timestamp, u.marked::boolean
+        FROM unnest(
+          ${dms.map((ctx) => ctx.id)}::text[],
+          ${dms.map((ctx) => timestampText(ctx.lastReadAt))}::text[],
+          ${dms.map((ctx) => ctx.markedUnread ? 'true' : 'false')}::text[]
+        ) AS u(id, cutoff, marked)
+      )
+      SELECT c.mode, c.id AS "contextId",
+        GREATEST(
+          CASE WHEN latest.created_at IS NOT NULL THEN 1 ELSE 0 END,
+          CASE WHEN c.marked_unread THEN 1 ELSE 0 END
+        )::bigint AS "unreadCount",
+        COALESCE(latest.created_at, c.cutoff) AS "latestAt",
+        ARRAY[]::text[] AS ids
+      FROM contexts c
+      LEFT JOIN LATERAL (
+        SELECT m.created_at FROM messages m
+        WHERE ((c.mode = 'channel' AND m.channel_id = c.id AND m.thread_parent_id IS NULL)
+          OR (c.mode = 'dm' AND m.direct_conversation_id = c.id))
+          AND m.created_at > c.cutoff AND m.created_at <= ${at}
+          AND m.deleted = false AND m.author_id IS DISTINCT FROM ${userId}
+        ORDER BY m.created_at DESC LIMIT 1
+      ) latest ON true
+      WHERE latest.created_at IS NOT NULL OR c.marked_unread
     `
   }
 
@@ -392,10 +476,23 @@ export class InboxService {
         throw new BadRequestException('Invalid inbox cursor')
       }
     }
-    const contexts = await this.contexts(userId)
-    const unread = await this.unread(userId, contexts, at)
-    const result = await indexInboxPage(this.prisma, userId, at, [...contexts.values()], unread, selected, limit, after)
+    const contexts = await this.contexts(userId, undefined, { names: false })
+    const activity = await this.unreadActivity(userId, contexts, at)
+    let result = await indexInboxPage(this.prisma, userId, at, [...contexts.values()], activity, selected, limit, after)
+    const pageKeys = new Set(result.groups.slice(0, limit).map((group) => `${group.mode}:${group.contextId}`))
+    const scoped = new Map([...contexts].filter(([key, ctx]) => pageKeys.has(key) && !ctx.muted))
+    if (scoped.size > 0) {
+      const detailed = await this.unread(userId, scoped, at)
+      if (detailed.length > 0) {
+        const unread = new Map(activity.map((row) => [`${row.mode}:${row.contextId}`, row]))
+        for (const row of detailed) unread.set(`${row.mode}:${row.contextId}`, row)
+        result = await indexInboxPage(
+          this.prisma, userId, at, [...contexts.values()], [...unread.values()], selected, limit, after
+        )
+      }
+    }
     const page = result.groups.slice(0, limit)
+    await this.hydrateDmNames(userId, contexts, page.filter((group) => group.mode === 'dm').map((group) => group.contextId))
     const messages = await this.messages(page.flatMap(g => [g.messageId, g.threadParentId, ...g.highlights.map(h => h.messageId)]
       .filter((id): id is string => !!id)))
     const groups = page.flatMap((g): InboxGroup[] => {
