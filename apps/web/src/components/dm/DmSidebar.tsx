@@ -224,7 +224,7 @@ export function DmSidebar() {
                 {hasUnread &&
                   !conv.muted &&
                   (rs!.mentionCount > 0 ? (
-                    <CountBadge count={rs!.mentionCount} variant="danger" max={10} />
+                    <CountBadge count={rs!.mentionCount} variant="danger" max={9} />
                   ) : (
                     <span
                       className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1"

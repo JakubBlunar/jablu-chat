@@ -160,7 +160,7 @@ export default function InboxPanel() {
                     !
                   </span>
                 ) : (
-                  <CountBadge count={notificationCount} className="ml-1.5" />
+                  <CountBadge count={notificationCount} max={9} className="ml-1.5" />
                 )
               ) : counts[view] > 0 ? (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-white/10 px-1.5 text-[11px] font-semibold">

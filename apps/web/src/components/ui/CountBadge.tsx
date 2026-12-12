@@ -1,7 +1,7 @@
 import { cn } from '@/lib/cn'
 
 const base =
-  'flex items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none'
+  'inline-flex items-center justify-center rounded-full px-0.5 font-bold tabular-nums'
 
 const variants = {
   danger: 'bg-red-500 text-on-solid',
@@ -9,8 +9,8 @@ const variants = {
 } as const
 
 const sizes = {
-  sm: 'h-4 min-w-4',
-  md: 'h-5 min-w-5',
+  sm: 'h-[18px] min-w-[18px] text-[11px]',
+  md: 'h-5 min-w-5 text-xs',
 } as const
 
 export type CountBadgeProps = {
@@ -29,9 +29,10 @@ export function CountBadge({
   className,
 }: CountBadgeProps) {
   if (count <= 0) return null
+  const label = count > max ? `${max}+` : String(count)
   return (
     <span className={cn(base, variants[variant], sizes[size], className)}>
-      {count > max ? `${max}+` : count}
+      <span className="leading-none">{label}</span>
     </span>
   )
 }

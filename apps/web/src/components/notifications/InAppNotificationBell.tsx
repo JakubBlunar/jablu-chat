@@ -50,8 +50,9 @@ export function InAppNotificationBell({
       {size === 'navigation' && t('mobileInbox')}
       <CountBadge
         count={unreadCount}
+        max={9}
         variant="danger"
-        className={`absolute min-w-[1rem] px-0.5 text-[10px] ${size === 'navigation' ? 'left-[calc(50%+6px)] top-1' : '-right-0.5 -top-0.5'}`}
+        className={`absolute ${size === 'navigation' ? 'left-[calc(50%+6px)] top-1' : '-right-0.5 -top-0.5'}`}
       />
     </button>
   )

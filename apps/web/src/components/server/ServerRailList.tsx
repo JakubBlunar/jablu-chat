@@ -14,6 +14,7 @@ import {
   useSensors,
   type DragEndEvent
 } from '@dnd-kit/core'
+import { CountBadge } from '@/components/ui/CountBadge'
 import { Spinner } from '@/components/ui/Spinner'
 import { resolveMediaUrl } from '@/lib/api'
 import { serverInitial } from './serverInitial'
@@ -94,9 +95,11 @@ function RailItem({
           button
         )}
         {count > 0 ? (
-          <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-surface-darkest bg-red-500 px-0.5 text-[10px] font-bold text-on-solid">
-            {count > 10 ? '10+' : count}
-          </span>
+          <CountBadge
+            count={count}
+            max={9}
+            className="pointer-events-none absolute -bottom-0.5 -right-0.5 ring-2 ring-surface-darkest"
+          />
         ) : badge?.unread ? (
           <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface-darkest bg-red-500" />
         ) : null}
