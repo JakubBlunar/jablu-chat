@@ -421,17 +421,21 @@ export class MessagesService {
     }
 
     const { channel, ...rest } = created
+    const { attachments, replyTo, ...body } = rest as typeof rest & {
+      attachments?: MessageWithRelations['attachments']
+      replyTo?: MessageWithRelations['replyTo']
+    }
     const wire = this.mapToWire(
       {
+        ...body,
         reactions: [],
         linkPreviews: [],
         poll: null,
         webhook: null,
-        attachments: [],
-        replyTo: null,
+        attachments: attachments ?? [],
+        replyTo: replyTo ?? null,
         _count: { threadMessages: 0 },
-        threadMessages: [],
-        ...rest
+        threadMessages: []
       } as MessageWithRelations,
       userId
     )
