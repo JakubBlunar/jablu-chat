@@ -94,7 +94,13 @@
     "adminRole": "Admin role",
     "adminRoleDescription": "Shows a shield icon next to members with this role in the member list",
     "saveChanges": "Save Changes",
-    "deleteRole": "Delete Role"
+    "deleteRole": "Delete Role",
+    "permissionGroups": {
+      "conversation": "Conversation",
+      "members": "Members",
+      "server": "Server"
+    },
+    "reorderHandle": "Reorder {{name}}"
   },
   "permissions": {
     "MANAGE_CHANNELS": "Manage Channels",
@@ -140,6 +146,7 @@
     "timeout": "Timeout",
     "kick": "Kick member",
     "ban": "Ban member",
+    "reason": "Reason (optional)",
     "search": "Search members",
     "roleFilter": "Filter by role",
     "statusFilter": "Filter by status",
@@ -175,6 +182,7 @@
     "createFailed": "Failed to create webhook",
     "deleteFailed": "Failed to delete webhook",
     "delete": "Delete webhook",
+    "deleteConfirm": "Delete the webhook \"{{name}}\"? This cannot be undone.",
     "copied": "Copied!",
     "copyUrl": "Copy URL",
     "unknownChannel": "unknown"

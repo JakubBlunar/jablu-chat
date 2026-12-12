@@ -94,7 +94,13 @@
     "adminRole": "Role správce",
     "adminRoleDescription": "Členové s touto rolí budou mít v seznamu členů ikonu štítu",
     "saveChanges": "Uložit změny",
-    "deleteRole": "Smazat roli"
+    "deleteRole": "Smazat roli",
+    "permissionGroups": {
+      "conversation": "Konverzace",
+      "members": "Členové",
+      "server": "Server"
+    },
+    "reorderHandle": "Změnit pořadí: {{name}}"
   },
   "permissions": {
     "MANAGE_CHANNELS": "Spravovat kanály",
@@ -140,6 +146,7 @@
     "timeout": "Timeout",
     "kick": "Vykopnout člena",
     "ban": "Zakázat člena",
+    "reason": "Důvod (volitelné)",
     "search": "Hledat členy",
     "roleFilter": "Filtrovat podle role",
     "statusFilter": "Filtrovat podle stavu",
@@ -175,6 +182,7 @@
     "createFailed": "Webhook se nepodařilo vytvořit",
     "deleteFailed": "Webhook se nepodařilo smazat",
     "delete": "Smazat webhook",
+    "deleteConfirm": "Smazat webhook „{{name}}“? Tuto akci nelze vrátit zpět.",
     "copied": "Zkopírováno!",
     "copyUrl": "Kopírovat URL",
     "unknownChannel": "neznámý"

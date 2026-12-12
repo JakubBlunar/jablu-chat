@@ -96,59 +96,37 @@ export function MembersTab({ server }: { server: Server }) {
     [server.id, fetchMembers, t]
   )
 
-  const handleKick = useCallback(
-    async (member: Member) => {
-      if (!confirm(t('members.kickConfirm', { name: member.user.displayName ?? member.user.username }))) return
-      setMemberError(null)
-      setBusyUserId(member.userId)
-      try {
-        await api.kickMember(server.id, member.userId)
-        await fetchMembers(server.id)
-      } catch {
-        setMemberError(t('members.kickFailed', { name: member.user.displayName ?? member.user.username }))
-      } finally {
-        setBusyUserId(null)
-      }
-    },
-    [server.id, fetchMembers, t]
-  )
+  type PendingAction =
+    | { userId: string; kind: 'kick' }
+    | { userId: string; kind: 'ban'; reason: string }
+    | { userId: string; kind: 'timeout'; duration: number; reason: string }
+  const [pending, setPending] = useState<PendingAction | null>(null)
 
-  const handleBan = useCallback(
+  const runPending = useCallback(
     async (member: Member) => {
-      const reason = prompt(t('members.banPrompt', { name: member.user.displayName ?? member.user.username }))
-      if (reason === null) return
-      setMemberError(null)
-      setBusyUserId(member.userId)
-      try {
-        await api.banMember(server.id, member.userId, reason || undefined)
-        await fetchMembers(server.id)
-      } catch {
-        setMemberError(t('members.banFailed', { name: member.user.displayName ?? member.user.username }))
-      } finally {
-        setBusyUserId(null)
-      }
-    },
-    [server.id, fetchMembers, t]
-  )
-
-  const handleTimeout = useCallback(
-    async (member: Member, duration: number) => {
+      if (!pending || pending.userId !== member.userId) return
       const name = member.user.displayName ?? member.user.username
-      const reasonInput = prompt(t('members.timeoutPrompt', { name }))
-      if (reasonInput === null) return
-      const reason = reasonInput.trim()
       setMemberError(null)
       setBusyUserId(member.userId)
       try {
-        await api.timeoutMember(server.id, member.userId, duration, reason || undefined)
+        if (pending.kind === 'kick') {
+          await api.kickMember(server.id, member.userId)
+        } else if (pending.kind === 'ban') {
+          await api.banMember(server.id, member.userId, pending.reason.trim() || undefined)
+        } else {
+          await api.timeoutMember(server.id, member.userId, pending.duration, pending.reason.trim() || undefined)
+        }
+        setPending(null)
         await fetchMembers(server.id)
       } catch {
-        setMemberError(t('members.timeoutFailed', { name }))
+        const key =
+          pending.kind === 'kick' ? 'members.kickFailed' : pending.kind === 'ban' ? 'members.banFailed' : 'members.timeoutFailed'
+        setMemberError(t(key, { name }))
       } finally {
         setBusyUserId(null)
       }
     },
-    [server.id, fetchMembers, t]
+    [pending, server.id, fetchMembers, t]
   )
 
   const handleRemoveTimeout = useCallback(
@@ -365,7 +343,7 @@ export function MembersTab({ server }: { server: Server }) {
                           defaultValue=""
                           onChange={(e) => {
                             const val = Number(e.target.value)
-                            if (val > 0) handleTimeout(m, val)
+                            if (val > 0) setPending({ userId: m.userId, kind: 'timeout', duration: val, reason: '' })
                             e.target.value = ''
                           }}
                           title={t('members.timeout')}
@@ -386,7 +364,7 @@ export function MembersTab({ server }: { server: Server }) {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => handleKick(m)}
+                        onClick={() => setPending({ userId: m.userId, kind: 'kick' })}
                         disabled={busyUserId !== null}
                         title={t('members.kick')}
                         aria-label={t('members.kick')}
@@ -400,7 +378,7 @@ export function MembersTab({ server }: { server: Server }) {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => handleBan(m)}
+                        onClick={() => setPending({ userId: m.userId, kind: 'ban', reason: '' })}
                         disabled={busyUserId !== null}
                         title={t('members.ban')}
                         className="text-red-400 hover:bg-red-500/20 hover:text-red-400"
@@ -408,6 +386,45 @@ export function MembersTab({ server }: { server: Server }) {
                         {t('members.ban')}
                       </Button>
                     )}
+                  </div>
+                )}
+                {pending?.userId === m.userId && (
+                  <div className="mt-3 rounded-md bg-surface-dark px-3 py-3">
+                    <p className="text-sm text-gray-200">
+                      {pending.kind === 'kick' && t('members.kickConfirm', { name: memberDisplayName(m) })}
+                      {pending.kind === 'ban' && t('members.banPrompt', { name: memberDisplayName(m) })}
+                      {pending.kind === 'timeout' && t('members.timeoutPrompt', { name: memberDisplayName(m) })}
+                    </p>
+                    {pending.kind !== 'kick' && (
+                      <Input
+                        id="member-action-reason"
+                        size="sm"
+                        className="mt-2"
+                        label={t('members.reason')}
+                        value={pending.reason}
+                        onChange={(e) => setPending({ ...pending, reason: e.target.value })}
+                      />
+                    )}
+                    <div className="mt-3 flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyUserId !== null}
+                        onClick={() => setPending(null)}
+                      >
+                        {t('actions.cancel')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        loading={busyUserId === m.userId}
+                        onClick={() => void runPending(m)}
+                      >
+                        {pending.kind === 'kick' ? t('members.kick') : pending.kind === 'ban' ? t('members.ban') : t('members.timeout')}
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>

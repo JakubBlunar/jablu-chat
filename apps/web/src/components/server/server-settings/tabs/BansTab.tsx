@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Input, InlineAlert, Spinner } from '@/components/ui'
+import { Button, ConfirmDialog, Input, InlineAlert, Spinner } from '@/components/ui'
 import { ListPagination, useListPage } from '../ListControls'
 import { UserAvatar } from '@/components/UserAvatar'
 import { api } from '@/lib/api'
@@ -15,6 +15,7 @@ export function BansTab({ server }: { server: Server }) {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [unbanningId, setUnbanningId] = useState<string | null>(null)
+  const [pending, setPending] = useState<Ban | null>(null)
   const query = search.trim().toLocaleLowerCase()
   const filtered = bans.filter((ban) =>
     [ban.user.username, ban.user.displayName, ban.reason, ban.bannedBy.username, ban.bannedBy.displayName].some(
@@ -42,14 +43,15 @@ export function BansTab({ server }: { server: Server }) {
 
   const handleUnban = useCallback(
     async (ban: Ban) => {
-      if (!confirm(t('bans.unbanConfirm', { name: ban.user.displayName ?? ban.user.username }))) return
       setUnbanningId(ban.id)
       setError(null)
       try {
         await api.unbanMember(server.id, ban.userId)
         setBans((prev) => prev.filter((b) => b.id !== ban.id))
+        setPending(null)
       } catch {
         setError(t('bans.unbanFailed'))
+        setPending(null)
       } finally {
         setUnbanningId(null)
       }
@@ -107,7 +109,7 @@ export function BansTab({ server }: { server: Server }) {
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => void handleUnban(ban)}
+              onClick={() => setPending(ban)}
               loading={unbanningId === ban.id}
               disabled={unbanningId !== null}
               className="shrink-0 hover:bg-red-500/10 hover:text-red-400"
@@ -121,6 +123,17 @@ export function BansTab({ server }: { server: Server }) {
         <p className="py-10 text-center text-sm text-gray-400">{t('lists.noResults')}</p>
       )}
       <ListPagination {...pagination} />
+      {pending && (
+        <ConfirmDialog
+          title={t('bans.unban')}
+          description={t('bans.unbanConfirm', { name: pending.user.displayName ?? pending.user.username })}
+          confirmLabel={t('bans.unban')}
+          cancelLabel={t('actions.cancel')}
+          busy={unbanningId === pending.id}
+          onConfirm={() => void handleUnban(pending)}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </div>
   )
 }

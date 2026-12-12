@@ -37,6 +37,11 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const { t: tServerSettings } = useTranslation('server-settings')
   const { t: tCommon } = useTranslation('common')
   const [tab, setTab] = useState<Tab>('overview')
+  const [visited, setVisited] = useState<Tab[]>(['overview'])
+  const openTab = (next: Tab) => {
+    setTab(next)
+    setVisited((current) => (current.includes(next) ? current : [...current, next]))
+  }
   const [filter, setFilter] = useState('')
   const isMobile = useIsMobile()
   const isOwner = useAuthStore((s) => s.user?.id) === server.ownerId
@@ -50,23 +55,33 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
       .includes(filter.toLocaleLowerCase().trim())
   const currentLabel = tServerSettings(`tabs.${tab}`)
 
+  const panes: { id: Tab; node: React.ReactNode }[] = [
+    { id: 'overview', node: <OverviewTab server={server} /> },
+    { id: 'welcome', node: <WelcomeTab server={server} /> },
+    { id: 'afk', node: <AfkTab server={server} /> },
+    { id: 'roles', node: <RolesTab server={server} /> },
+    { id: 'members', node: <MembersTab server={server} /> },
+    { id: 'bans', node: <BansTab server={server} /> },
+    { id: 'webhooks', node: <WebhooksTab server={server} /> },
+    { id: 'bots', node: <BotsTab server={server} /> },
+    { id: 'emoji-stats', node: <EmojiStatsTab server={server} /> },
+    { id: 'automod', node: <AutoModTab server={server} /> },
+    { id: 'audit', node: <AuditLogTab server={server} /> },
+    { id: 'insights', node: <InsightsTab server={server} /> },
+    { id: 'onboarding', node: <OnboardingTab server={server} /> },
+    { id: 'leveling', node: <LevelingTab server={server} /> },
+    { id: 'danger', node: <DangerTab server={server} onClose={onClose} /> }
+  ]
   const tabContent = (
     <>
-      {tab === 'overview' && <OverviewTab server={server} />}
-      {tab === 'welcome' && <WelcomeTab server={server} />}
-      {tab === 'afk' && <AfkTab server={server} />}
-      {tab === 'roles' && <RolesTab server={server} />}
-      {tab === 'members' && <MembersTab server={server} />}
-      {tab === 'bans' && <BansTab server={server} />}
-      {tab === 'webhooks' && <WebhooksTab server={server} />}
-      {tab === 'bots' && <BotsTab server={server} />}
-      {tab === 'emoji-stats' && <EmojiStatsTab server={server} />}
-      {tab === 'automod' && <AutoModTab server={server} />}
-      {tab === 'audit' && <AuditLogTab server={server} />}
-      {tab === 'insights' && <InsightsTab server={server} />}
-      {tab === 'onboarding' && <OnboardingTab server={server} />}
-      {tab === 'leveling' && <LevelingTab server={server} />}
-      {tab === 'danger' && <DangerTab server={server} onClose={onClose} />}
+      {panes.map(
+        (pane) =>
+          visited.includes(pane.id) && (
+            <div key={pane.id} hidden={tab !== pane.id}>
+              {pane.node}
+            </div>
+          )
+      )}
     </>
   )
 
@@ -105,7 +120,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                       data-settings-key={key}
                       className="block min-h-11 w-full rounded px-3 text-left hover:bg-white/10"
                       onClick={() => {
-                        setTab(key)
+                        openTab(key)
                         openDetail()
                       }}
                     >
@@ -152,7 +167,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                   <button
                     key={tabKey}
                     type="button"
-                    onClick={() => setTab(tabKey)}
+                    onClick={() => openTab(tabKey)}
                     aria-current={tab === tabKey ? 'page' : undefined}
                     className={`rounded-md px-2 py-1.5 text-left text-sm transition ${
                       tab === tabKey

@@ -19,7 +19,7 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Button, ColorDot, InlineAlert, Input } from '@/components/ui'
+import { Button, ColorDot, ConfirmDialog, InlineAlert, Input } from '@/components/ui'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api } from '@/lib/api'
 import type { Server } from '@/stores/server.store'
@@ -34,12 +34,19 @@ function GripIcon() {
   )
 }
 
+const PERMISSION_GROUPS: { id: 'conversation' | 'members' | 'server'; keys: (keyof typeof Permission)[] }[] = [
+  { id: 'conversation', keys: ['VIEW_CHANNEL', 'SEND_MESSAGES', 'MANAGE_MESSAGES', 'MENTION_EVERYONE'] },
+  { id: 'members', keys: ['KICK_MEMBERS', 'BAN_MEMBERS', 'MUTE_MEMBERS'] },
+  { id: 'server', keys: ['MANAGE_CHANNELS', 'MANAGE_ROLES', 'MANAGE_SERVER', 'MANAGE_EMOJIS', 'MANAGE_EVENTS', 'MANAGE_WEBHOOKS', 'ADMINISTRATOR'] }
+]
+
 function SortableRoleItem({ role, isSelected, onClick, isDraggable }: {
   role: Role
   isSelected: boolean
   onClick: () => void
   isDraggable: boolean
 }) {
+  const { t } = useTranslation('server-settings')
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: role.id,
     disabled: !isDraggable
@@ -55,7 +62,13 @@ function SortableRoleItem({ role, isSelected, onClick, isDraggable }: {
       } ${isDragging ? 'z-50 opacity-75 shadow-lg' : ''}`}
     >
       {isDraggable && (
-        <button type="button" className="cursor-grab touch-none px-1 py-2 active:cursor-grabbing" {...attributes} {...listeners}>
+        <button
+          type="button"
+          aria-label={t('roles.reorderHandle', { name: role.name })}
+          className="cursor-grab touch-none px-1 py-2 active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
           <GripIcon />
         </button>
       )}
@@ -80,6 +93,7 @@ export function RolesTab({ server }: { server: Server }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('#99aab5')
@@ -105,6 +119,13 @@ export function RolesTab({ server }: { server: Server }) {
   }, [server.id, t])
 
   useEffect(() => { void fetchRoles() }, [fetchRoles])
+
+  useEffect(() => {
+    if (selected || roles.length === 0) return
+    const actorTopPos = topRole?.position ?? 0
+    const editable = roles.find((role) => !role.isDefault && (isOwner || role.position < actorTopPos))
+    setSelected(editable ?? roles.find((role) => !role.isDefault) ?? roles[0] ?? null)
+  }, [roles, selected, isOwner, topRole])
 
   useEffect(() => {
     if (selected) {
@@ -169,14 +190,18 @@ export function RolesTab({ server }: { server: Server }) {
 
   const handleDelete = async () => {
     if (!selected || selected.isDefault) return
-    if (!confirm(t('roles.deleteConfirm', { name: selected.name }))) return
     setError(null)
+    setSaving(true)
     try {
       await api.deleteRole(server.id, selected.id)
       setRoles((prev) => prev.filter((r) => r.id !== selected.id))
       setSelected(null)
+      setConfirmDelete(false)
     } catch {
       setError(t('roles.deleteFailed'))
+      setConfirmDelete(false)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -287,27 +312,34 @@ export function RolesTab({ server }: { server: Server }) {
               </div>
             </div>
 
-            <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">{t('roles.permissions')}</h4>
-              <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                {Object.entries(Permission).map(([key, flag]) => (
-                  <label
-                    key={key}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm transition hover:bg-white/[0.04] ${
-                      (editPerms & flag) === flag ? 'text-white' : 'text-gray-400'
-                    } ${!canEditSelected ? 'pointer-events-none opacity-50' : ''}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={(editPerms & flag) === flag}
-                      onChange={() => togglePerm(flag)}
-                      disabled={!canEditSelected}
-                      className="accent-primary"
-                    />
-                    {t(`permissions.${key}`, { defaultValue: PERMISSION_LABELS[key] ?? key })}
-                  </label>
-                ))}
-              </div>
+            <div className="space-y-4">
+              {PERMISSION_GROUPS.map((group) => (
+                <div key={group.id}>
+                  <h4 className="mb-2 text-xs font-semibold text-gray-400">{t(`roles.permissionGroups.${group.id}`)}</h4>
+                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                    {group.keys.map((key) => {
+                      const flag = Permission[key]
+                      return (
+                        <label
+                          key={key}
+                          className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm transition hover:bg-white/[0.04] ${
+                            (editPerms & flag) === flag ? 'text-white' : 'text-gray-400'
+                          } ${!canEditSelected ? 'pointer-events-none opacity-50' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={(editPerms & flag) === flag}
+                            onChange={() => togglePerm(flag)}
+                            disabled={!canEditSelected}
+                            className="accent-primary"
+                          />
+                          {t(`permissions.${key}`, { defaultValue: PERMISSION_LABELS[key] ?? key })}
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
             {!selected.isDefault && (
@@ -354,16 +386,27 @@ export function RolesTab({ server }: { server: Server }) {
             )}
 
             {canEditSelected && (
-              <div className="flex items-center gap-2 border-t border-white/5 pt-4">
-                <Button type="button" onClick={() => void handleSave()} loading={saving}>
+              <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-4">
+                <Button type="button" onClick={() => void handleSave()} loading={saving && !confirmDelete}>
                   {t('roles.saveChanges')}
                 </Button>
                 {!selected.isDefault && (
-                  <Button type="button" variant="danger" onClick={() => void handleDelete()}>
+                  <Button type="button" variant="danger" onClick={() => setConfirmDelete(true)}>
                     {t('roles.deleteRole')}
                   </Button>
                 )}
               </div>
+            )}
+            {confirmDelete && selected && (
+              <ConfirmDialog
+                title={t('roles.deleteRole')}
+                description={t('roles.deleteConfirm', { name: selected.name })}
+                confirmLabel={t('actions.delete')}
+                cancelLabel={t('actions.cancel')}
+                busy={saving}
+                onConfirm={() => void handleDelete()}
+                onCancel={() => setConfirmDelete(false)}
+              />
             )}
           </div>
         )}

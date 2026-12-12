@@ -1,7 +1,7 @@
 import { Permission } from '@chat/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, InlineAlert, Input, Select, Spinner } from '@/components/ui'
+import { Button, ConfirmDialog, InlineAlert, Input, Select, Spinner } from '@/components/ui'
 import { ListPagination, useListPage } from '../ListControls'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api, resolveMediaUrl, type CustomEmoji, type EmojiStat } from '@/lib/api'
@@ -110,15 +110,18 @@ export function EmojiStatsTab({ server }: { server: Server }) {
     }
   }
 
+  const [pendingDelete, setPendingDelete] = useState<CustomEmoji | null>(null)
+
   const handleDelete = async (emoji: CustomEmoji) => {
-    if (!confirm(t('emojiStats.deleteConfirm', { name: emoji.name }))) return
     setBusyId(emoji.id)
     setError(null)
     try {
       await api.deleteEmoji(server.id, emoji.id)
       setEmojis((prev) => prev.filter((e) => e.id !== emoji.id))
+      setPendingDelete(null)
     } catch {
       setError(t('emojiStats.deleteFailed'))
+      setPendingDelete(null)
     } finally {
       setBusyId(null)
     }
@@ -326,7 +329,7 @@ export function EmojiStatsTab({ server }: { server: Server }) {
                             variant="secondary"
                             loading={busyId === e.id}
                             disabled={busyId !== null}
-                            onClick={() => void handleDelete(e)}
+                            onClick={() => setPendingDelete(e)}
                             title={t('emojiStats.delete')}
                             aria-label={t('emojiStats.delete')}
                             className="rounded p-1.5 text-gray-400 transition hover:bg-red-500/10 hover:text-red-400"
@@ -357,6 +360,17 @@ export function EmojiStatsTab({ server }: { server: Server }) {
           <ListPagination {...pagination} />
         </div>
       </div>
+      {pendingDelete && (
+        <ConfirmDialog
+          title={t('emojiStats.delete')}
+          description={t('emojiStats.deleteConfirm', { name: pendingDelete.name })}
+          confirmLabel={t('actions.delete')}
+          cancelLabel={t('actions.cancel')}
+          busy={busyId === pendingDelete.id}
+          onConfirm={() => void handleDelete(pendingDelete)}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
     </div>
   )
 }

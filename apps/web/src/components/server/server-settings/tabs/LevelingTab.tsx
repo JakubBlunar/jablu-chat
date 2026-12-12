@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, InlineAlert } from '@/components/ui'
+import { InlineAlert } from '@/components/ui'
 import { ToggleRow } from '@/components/settings/ToggleRow'
 import { api } from '@/lib/api'
 import { useServerStore } from '@/stores/server.store'
@@ -15,23 +15,23 @@ export function LevelingTab({ server }: { server: Server }) {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  const hasChanges = enabled !== !!server.xpEnabled
-
-  const handleSave = useCallback(async () => {
+  const handleToggle = useCallback(async (next: boolean) => {
+    setEnabled(next)
     setSaving(true)
     setError(null)
     setSuccess(false)
     try {
-      await api.updateServer(server.id, { xpEnabled: enabled })
-      updateServerInList(server.id, { xpEnabled: enabled })
+      await api.updateServer(server.id, { xpEnabled: next })
+      updateServerInList(server.id, { xpEnabled: next })
       setSuccess(true)
       globalThis.setTimeout(() => setSuccess(false), 3000)
     } catch (e) {
+      setEnabled(!next)
       setError(e instanceof Error ? e.message : t('leveling.saveFailed'))
     } finally {
       setSaving(false)
     }
-  }, [server.id, enabled, updateServerInList, t])
+  }, [server.id, updateServerInList, t])
 
   return (
     <div className="space-y-6">
@@ -45,21 +45,11 @@ export function LevelingTab({ server }: { server: Server }) {
 
       <ToggleRow
         label={t('leveling.enable')}
-        description={t('leveling.enableDescription')}
+        description={saving ? t('actions.saving') : t('leveling.enableDescription')}
         checked={enabled}
-        onChange={setEnabled}
+        disabled={saving}
+        onChange={(next) => void handleToggle(next)}
       />
-
-      <div>
-        <Button
-          type="button"
-          disabled={!hasChanges}
-          loading={saving}
-          onClick={() => void handleSave()}
-        >
-          {t('actions.save')}
-        </Button>
-      </div>
     </div>
   )
 }

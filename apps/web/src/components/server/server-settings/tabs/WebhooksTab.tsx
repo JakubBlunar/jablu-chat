@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Input, InlineAlert, Select } from '@/components/ui'
+import { Button, ConfirmDialog, Input, InlineAlert, Select } from '@/components/ui'
 import { api } from '@/lib/api'
 import { useChannelStore } from '@/stores/channel.store'
 import type { Server } from '@/stores/server.store'
@@ -18,6 +18,7 @@ export function WebhooksTab({ server: _server }: { server: Server }) {
   const [channelId, setChannelId] = useState(textChannels[0]?.id ?? '')
   const [creating, setCreating] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<WebhookItem | null>(null)
   const [webhookError, setWebhookError] = useState<string | null>(null)
 
   const fetchWebhooks = useCallback(async () => {
@@ -142,7 +143,7 @@ export function WebhooksTab({ server: _server }: { server: Server }) {
                 </Button>
                 <button
                   type="button"
-                  onClick={() => void handleDelete(wh.id)}
+                  onClick={() => setPendingDelete(wh)}
                   aria-label={t('webhooks.delete')}
                   className="rounded p-1 text-red-400 transition hover:bg-red-500/20"
                   title={t('webhooks.delete')}
@@ -153,6 +154,20 @@ export function WebhooksTab({ server: _server }: { server: Server }) {
             )
           })}
         </div>
+      )}
+      {pendingDelete && (
+        <ConfirmDialog
+          title={t('webhooks.delete')}
+          description={t('webhooks.deleteConfirm', { name: pendingDelete.name })}
+          confirmLabel={t('actions.delete')}
+          cancelLabel={t('actions.cancel')}
+          onConfirm={() => {
+            const id = pendingDelete.id
+            setPendingDelete(null)
+            void handleDelete(id)
+          }}
+          onCancel={() => setPendingDelete(null)}
+        />
       )}
     </div>
   )

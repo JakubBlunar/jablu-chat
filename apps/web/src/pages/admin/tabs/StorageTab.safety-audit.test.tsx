@@ -6,6 +6,7 @@ import type { StorageAudit, StorageStats } from '../adminTypes'
 jest.mock('../adminApi', () => ({ adminFetch: jest.fn() }))
 jest.mock('@/components/ui', () => ({
   ...jest.requireActual('@/components/ui/Button'),
+  ...jest.requireActual('@/components/ui/InlineAlert'),
   Spinner: () => <span>Loading</span>
 }))
 const fetchAdmin = jest.mocked(adminFetch)
