@@ -18,6 +18,9 @@ type EventState = {
   updateEvent: (event: ServerEvent) => void
   removeEvent: (eventId: string) => void
   updateInterest: (eventId: string, userId: string, interested: boolean, count: number) => void
+  focusEvent: { serverId: string; eventId: string } | null
+  openEvent: (serverId: string, eventId: string) => void
+  clearFocusEvent: () => void
   reset: () => void
 }
 
@@ -28,6 +31,7 @@ export const useEventStore = create<EventState>((set, get) => ({
   hasMore: false,
   nextCursor: null,
   nextAfterId: null,
+  focusEvent: null,
 
   fetchEvents: async (serverId) => {
     const fetchId = ++_eventFetchId
@@ -107,5 +111,17 @@ export const useEventStore = create<EventState>((set, get) => ({
       })
     })),
 
-  reset: () => set({ events: [], loadedServerId: null, isLoading: false, hasMore: false, nextCursor: null, nextAfterId: null })
+  openEvent: (serverId, eventId) => set({ focusEvent: { serverId, eventId } }),
+  clearFocusEvent: () => set({ focusEvent: null }),
+
+  reset: () =>
+    set({
+      events: [],
+      loadedServerId: null,
+      isLoading: false,
+      hasMore: false,
+      nextCursor: null,
+      nextAfterId: null,
+      focusEvent: null
+    })
 }))

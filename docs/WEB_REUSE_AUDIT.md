@@ -18,13 +18,13 @@ Leave these as native buttons. They are rows, tabs, and tiles, not the button co
 | 4 | Admin tabs repeat `rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30` across `UsersTab`, `ServersTab`, `ModerationTab`, `InvitesTab`, `AuditLogTab`, `WebhooksTab`, `StatsTab`, `StorageTab`, and `AdminDashboard`. `RolePickerModal` has the same treatment. `InlineAlert` already has an error appearance, with a lighter red. | One error appearance. Point the admin banners at `InlineAlert`, and adjust that component if the darker admin red is the one that should win. |
 | 5 | Screen share resolution and frame rate, and camera quality, are the same segmented buttons: a row of `flex-1 rounded-md px-3 py-2`, primary when selected. | One `SegmentedControl` with a value, options, and labels. `ScreenShareDialog` and `CameraSettingsModal` are the first callers. |
 | 6 | Leveling and onboarding are a checkbox, a title, and a description inside a bordered card. `ToggleRow` already does that with the switch used by voice settings and AutoMod. Permission checkboxes in `RolesTab` stay checkboxes; they are a list of flags, not a switch. | `ToggleRow` for leveling and onboarding. |
-| 7 | User settings and server settings each implement a desktop sidebar and the phone index. User settings groups its rows and uses a 224 px sidebar. Server settings is a flat 176 px list and ignores the groups the phone index already has. Close is a different control in each. | One settings shell: groups, a sidebar button, the phone index, and the header close. Server settings then uses the groups from UX-38 without a second layout. |
+| 7 | User settings and server settings each implement a desktop sidebar and the phone index. User settings groups its rows and uses a 224 px sidebar. Server settings now uses those same groups (UX-38, shipped). Close is still a different control in each dialog. | One settings shell: a sidebar button, the phone index, and the header close, shared by both dialogs. |
 
 **Check for 1–2.** The five dialogs close from the header control and from the backdrop. Cancel and the primary action use `Button`. Creating a channel tag, saving a status, and confirming a screen share still submit once and still show the disabled state while the request runs.
 
 **Check for 3–4.** Forum, bans, role picker, sessions, GIF search, and registration show `Spinner` while loading. An admin tab error and the role picker error use the same alert. Existing retry actions stay on the alert.
 
-**Check for 5–7.** Choosing 1080p or a camera preset still updates only that choice. Leveling and onboarding read as switches and still save the same payload. At 1280 px and at 360 px, user settings and server settings share the shell, and server settings shows the General, People, Integrations, and Administration groups.
+**Check for 5–7.** Choosing 1080p or a camera preset still updates only that choice. Leveling and onboarding read as switches and still save the same payload. At 1280 px and at 360 px, user settings and server settings share the shell. Server settings already shows its groups.
 
 ## Implementation progress
 

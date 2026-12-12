@@ -54,11 +54,21 @@ export function useComposerSuggestions({
   botCommands,
   onBotCommandPick,
   customEmojis,
+  savedReplies,
   taRef,
   wrapperRef
 }: Pick<
   ChatInputBarProps,
-  'value' | 'onChange' | 'members' | 'mentionSearch' | 'channels' | 'onCommand' | 'botCommands' | 'onBotCommandPick' | 'customEmojis'
+  | 'value'
+  | 'onChange'
+  | 'members'
+  | 'mentionSearch'
+  | 'channels'
+  | 'onCommand'
+  | 'botCommands'
+  | 'onBotCommandPick'
+  | 'customEmojis'
+  | 'savedReplies'
 > & { taRef: RefObject<HTMLTextAreaElement | null>; wrapperRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation('chat')
   const [popupMode, setPopupMode] = useState<PopupMode>('none')
@@ -148,13 +158,26 @@ export function useComposerSuggestions({
 
   const botCommandItems = useMemo(() => botToCommandItems(botCommands ?? []), [botCommands])
 
+  const savedReplyItems = useMemo(
+    () =>
+      (savedReplies ?? []).map((reply) => ({
+        key: `reply:${reply.name}`,
+        name: reply.name,
+        description: reply.body,
+        tag: t('savedReplyTag'),
+        insert: reply.body
+      })),
+    [savedReplies, t]
+  )
+
   const filteredCommands = useMemo(() => {
     if (popupMode !== 'command') return []
     const q = query.toLowerCase()
     const builtIn = builtinCommandItems.filter((c) => c.name.startsWith(q))
+    const saved = savedReplyItems.filter((c) => c.name.startsWith(q))
     const bots = botCommandItems.filter((c) => c.name.toLowerCase().startsWith(q))
-    return [...builtIn, ...bots]
-  }, [popupMode, query, builtinCommandItems, botCommandItems])
+    return [...builtIn, ...saved, ...bots]
+  }, [popupMode, query, builtinCommandItems, savedReplyItems, botCommandItems])
 
   const filteredEmojis = useMemo(() => {
     if (popupMode !== 'emoji' || !customEmojis?.length) return []
@@ -196,7 +219,7 @@ export function useComposerSuggestions({
       ? findComposerTrigger(el.value, el.selectionStart, {
           mentions: !!members?.length,
           channels: !!channels?.length,
-          commands: !!onCommand,
+          commands: !!onCommand || (savedReplies?.length ?? 0) > 0,
           emojis: !!customEmojis?.length
         })
       : null
@@ -206,7 +229,7 @@ export function useComposerSuggestions({
       setTriggerStart(trigger.start)
       setSelectedIdx(0)
     }
-  }, [members, channels, onCommand, customEmojis, taRef])
+  }, [members, channels, onCommand, customEmojis, savedReplies, taRef])
 
   const insertMention = useCallback(
     (member: MentionMember) => {
@@ -274,12 +297,22 @@ export function useComposerSuggestions({
   }, [value, detectTrigger])
   const executeCommand = useCallback(
     (cmd: CommandItem) => {
-      onChange(`/${cmd.name} `)
-      onBotCommandPick?.(cmd.botAppId ? { botAppId: cmd.botAppId, commandName: cmd.name } : null)
+      if (cmd.insert != null) {
+        const el = taRef.current
+        const cursor = el?.selectionStart ?? value.length
+        const text = cmd.insert.endsWith(' ') ? cmd.insert : `${cmd.insert} `
+        const next = applyComposerCompletion(value, triggerStart, cursor, text)
+        pendingSelection.current = next
+        onChange(next.value)
+        onBotCommandPick?.(null)
+      } else {
+        onChange(`/${cmd.name} `)
+        onBotCommandPick?.(cmd.botAppId ? { botAppId: cmd.botAppId, commandName: cmd.name } : null)
+      }
       setPopupMode('none')
       requestAnimationFrame(() => taRef.current?.focus())
     },
-    [onChange, onBotCommandPick, taRef]
+    [value, triggerStart, onChange, onBotCommandPick, taRef]
   )
   const handleSuggestionKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {

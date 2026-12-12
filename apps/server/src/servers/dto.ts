@@ -63,6 +63,28 @@ export class UpdateServerProfileDto {
   @IsString()
   @MaxLength(1000)
   bio?: string | null
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  @Transform(({ value }) => (value === '' ? null : value))
+  note?: string | null
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  @Transform(({ value }) => (value === '' ? null : value))
+  timezone?: string | null
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  @Transform(({ value }) => (value === '' ? null : value))
+  sentence?: string | null
+
+  @IsOptional()
+  @IsBoolean()
+  introDismissed?: boolean
 }
 
 export class TimeoutMemberDto {

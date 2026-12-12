@@ -40,6 +40,9 @@
     "list": "Zoznam",
     "grid": "Mriežka",
     "allTags": "Všetko",
+    "allPosts": "Všetko",
+    "open": "Otvorené",
+    "answered": "Zodpovedané",
     "clearAll": "Vymazať všetko",
     "guidelines": "Pravidlá príspevkov",
     "loading": "Načítavajú sa príspevky…",
@@ -49,6 +52,7 @@
   },
   "post": {
     "edited": "upravené",
+    "answer": "Odpoveď",
     "contentPlaceholder": "Obsah príspevku…",
     "replyPlaceholder": "Odpovedať na príspevok…",
     "locked": "Tento príspevok je zamknutý",

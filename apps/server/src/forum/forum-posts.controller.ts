@@ -7,13 +7,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards
 } from '@nestjs/common'
 import { CurrentUser } from '../auth/current-user.decorator'
 import { UnifiedAuthGuard } from '../auth/unified-auth.guard'
 import { ForumPostsService } from './forum-posts.service'
-import { CreateForumPostDto, ListForumPostsDto, UpdateForumPostDto } from './dto'
+import { CreateForumPostDto, ListForumPostsDto, SetForumAnswerDto, UpdateForumPostDto } from './dto'
 
 @Controller('channels/:channelId/posts')
 @UseGuards(UnifiedAuthGuard)
@@ -34,8 +35,19 @@ export class ForumPostsController {
       query.cursor,
       query.limit,
       query.tagIds,
-      query.q
+      query.q,
+      query.answered
     )
+  }
+
+  @Put(':postId/answer')
+  setAnswer(
+    @Param('channelId', ParseUUIDPipe) channelId: string,
+    @Param('postId', ParseUUIDPipe) postId: string,
+    @CurrentUser() user: { id: string },
+    @Body() body: SetForumAnswerDto
+  ) {
+    return this.posts.setAnswer(channelId, postId, user.id, body.messageId ?? null)
   }
 
   @Get(':postId')

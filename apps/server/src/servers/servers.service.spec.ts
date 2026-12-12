@@ -173,7 +173,15 @@ describe('ServersService', () => {
         const profile = await service.updateMemberProfile(serverId, userId, userId, {
           displayName: ' Local name ', bio: ' Server bio '
         })
-        expect(profile).toEqual({ displayName: 'Local name', bio: 'Server bio' })
+        expect(profile).toEqual({
+          displayName: 'Local name',
+          bio: 'Server bio',
+          note: null,
+          timezone: null,
+          sentence: null,
+          avatarUrl: null,
+          introDismissed: false
+        })
         expect(roles.requirePermission).not.toHaveBeenCalled()
         expect(prisma.serverMember.update).toHaveBeenCalledWith({
           where: { userId_serverId: { userId, serverId } },
@@ -221,6 +229,34 @@ describe('ServersService', () => {
         expect(prisma.serverMember.update).toHaveBeenLastCalledWith(expect.objectContaining({
           data: { displayName: null }
         }))
+      })
+
+      it('saves a note, timezone, and sentence, and lets the member dismiss the intro', async () => {
+        prisma.serverMember.update.mockResolvedValue({
+          displayName: 'Local name',
+          bio: 'Server bio',
+          note: 'I play support',
+          timezone: 'Europe/Bratislava',
+          sentence: 'Here for the raids.',
+          avatarUrl: null,
+          introDismissed: true
+        })
+        const profile = await service.updateMemberProfile(serverId, userId, userId, {
+          note: ' I play support ',
+          timezone: 'Europe/Bratislava',
+          sentence: 'Here for the raids.',
+          introDismissed: true
+        })
+        expect(prisma.serverMember.update).toHaveBeenCalledWith(expect.objectContaining({
+          data: {
+            note: 'I play support',
+            timezone: 'Europe/Bratislava',
+            sentence: 'Here for the raids.',
+            introDismissed: true
+          }
+        }))
+        expect(profile.introDismissed).toBe(true)
+        expect(profile.note).toBe('I play support')
       })
 
       it('rejects an empty patch', async () => {

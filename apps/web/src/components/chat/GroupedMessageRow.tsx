@@ -5,7 +5,7 @@ import { MessageRow } from './MessageRow'
 import { ReactionPill } from './ReactionPill'
 import { ReactionDetailsModal } from './ReactionDetailsModal'
 import { UserAvatar } from '@/components/UserAvatar'
-import { useServerDisplayName } from '@/lib/serverProfile'
+import { useServerAvatar, useServerDisplayName } from '@/lib/serverProfile'
 import { formatSmartTimestamp } from '@/lib/format-time'
 import { aggregateReactions } from '@/lib/messageGrouping'
 import { toggleGroupedReaction } from '@/lib/reactions'
@@ -31,6 +31,7 @@ function GroupAuthor({
 }) {
   const { t } = useTranslation('chat')
   const name = useServerDisplayName(message.author, serverId) ?? t('deletedUser')
+  const avatarUrl = useServerAvatar(message.author, serverId)
   return (
     <button
       type="button"
@@ -40,7 +41,7 @@ function GroupAuthor({
         message.authorId && onUserClick?.(message.authorId, event.currentTarget.getBoundingClientRect())
       }
     >
-      <UserAvatar username={name} avatarUrl={message.author?.avatarUrl} size="xs" />
+      <UserAvatar username={name} avatarUrl={avatarUrl} size="xs" />
       <span className="truncate">{name}</span>
     </button>
   )

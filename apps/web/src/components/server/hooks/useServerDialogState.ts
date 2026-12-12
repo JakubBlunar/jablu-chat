@@ -1,5 +1,6 @@
 import type { Channel, ChannelCategory } from '@chat/shared'
 import { useEffect, useState } from 'react'
+import { useEventStore } from '@/stores/event.store'
 export function useServerDialogState(serverId: string | null) {
   const [ownerServerId, setOwnerServerId] = useState(serverId)
   const [channelModalOpen, setChannelModalOpen] = useState(false)
@@ -34,6 +35,13 @@ export function useServerDialogState(serverId: string | null) {
     setRolePickerOpen(false)
     setOwnerServerId(serverId)
   }, [serverId, ownerServerId])
+  const focusEvent = useEventStore((s) => s.focusEvent)
+  useEffect(() => {
+    if (!focusEvent || focusEvent.serverId !== serverId) return
+    setEventsOpen(true)
+    setEventsInitialId(focusEvent.eventId)
+    useEventStore.getState().clearFocusEvent()
+  }, [focusEvent, serverId])
   return {
     ownerServerId,
     channelModalOpen,

@@ -34,6 +34,8 @@ import { NotificationsModule } from './notifications/notifications.module'
 import { XpModule } from './xp/xp.module'
 import { ActivityModule } from './activity/activity.module'
 import { InboxModule } from './inbox/inbox.module'
+import { RemindersModule } from './reminders/reminders.module'
+import { SavedRepliesModule } from './saved-replies/saved-replies.module'
 
 @Module({
   imports: [
@@ -81,7 +83,9 @@ import { InboxModule } from './inbox/inbox.module'
     NotificationsModule,
     XpModule,
     ActivityModule,
-    InboxModule
+    InboxModule,
+    SavedRepliesModule,
+    RemindersModule
   ]
 })
 export class AppModule {}

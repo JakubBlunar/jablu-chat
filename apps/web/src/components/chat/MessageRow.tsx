@@ -25,6 +25,7 @@ import { useIsMobile } from '@/hooks/useMobile'
 import { formatSmartTimestamp, formatTimeOnly } from '@/lib/format-time'
 import { editMessage } from '@/lib/messageActions'
 import { messageActionError } from '@/lib/messageActionError'
+import { useServerAvatar, useServerDisplayName } from '@/lib/serverProfile'
 import { roleColorStyle, usernameAccentStyle } from '@/lib/username-color'
 import { useAuthStore } from '@/stores/auth.store'
 import { useServerStore } from '@/stores/server.store'
@@ -32,7 +33,6 @@ import { openConversation } from '@/lib/conversationNavigation'
 import { showToast } from '@/stores/toast.store'
 import { DraftBadge } from '@/components/chat/DraftBadge'
 import { useHasDraft } from '@/stores/draft.store'
-import { useServerDisplayName } from '@/lib/serverProfile'
 import { reactionActivityKey } from './hooks/useSeenReactionActivity'
 
 const EmojiPicker = lazyWithRetry(() => import('@/components/EmojiPicker').then((m) => ({ default: m.EmojiPicker })))
@@ -110,7 +110,8 @@ export const MessageRow = memo(function MessageRow({
   const isWebhook = !isDm && !!message.webhook
   const isAuthor = message.authorId === userId
   const name = isWebhook ? message.webhook!.name : (authorName ?? t('deletedUser'))
-  const avatarUrl = isWebhook ? message.webhook!.avatarUrl : (message.author?.avatarUrl ?? null)
+  const serverAvatar = useServerAvatar(message.author, isDm ? null : serverId)
+  const avatarUrl = isWebhook ? message.webhook!.avatarUrl : serverAvatar
   const attachments = message.attachments ?? []
   const reactions = message.reactions ?? []
   const replyTo = message.replyTo

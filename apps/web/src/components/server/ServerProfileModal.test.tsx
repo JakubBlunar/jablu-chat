@@ -37,7 +37,10 @@ it('edits only the server profile and updates local state', async () => {
   await waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(api.patch).toHaveBeenCalledWith('/api/servers/one/members/me/profile', {
     displayName: 'New local name',
-    bio: 'New description'
+    bio: 'New description',
+    note: '',
+    timezone: '',
+    sentence: ''
   })
   expect(useMemberStore.getState().members[0].user).toEqual(member.user)
 })
@@ -51,7 +54,13 @@ it('clears both overrides and requires saving to apply the reset', async () => {
   expect(api.patch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'profileSave' }))
   await waitFor(() =>
-    expect(api.patch).toHaveBeenCalledWith('/api/servers/one/members/me/profile', { displayName: '', bio: '' })
+    expect(api.patch).toHaveBeenCalledWith('/api/servers/one/members/me/profile', {
+      displayName: '',
+      bio: '',
+      note: '',
+      timezone: '',
+      sentence: ''
+    })
   )
 })
 
@@ -81,7 +90,10 @@ it('loads and edits an inactive server without replacing the selected server mem
   await waitFor(() =>
     expect(api.patch).toHaveBeenCalledWith('/api/servers/two/members/me/profile', {
       displayName: 'Updated other',
-      bio: otherMember.bio
+      bio: otherMember.bio,
+      note: '',
+      timezone: '',
+      sentence: ''
     })
   )
   expect(useMemberStore.getState().members).toEqual([member])

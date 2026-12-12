@@ -24,9 +24,10 @@ import { DangerTab } from './server-settings/tabs/DangerTab'
 import { WelcomeTab } from './server-settings/tabs/WelcomeTab'
 import { AfkTab } from './server-settings/tabs/AfkTab'
 import { LevelingTab } from './server-settings/tabs/LevelingTab'
+import { SavedRepliesTab } from './server-settings/tabs/SavedRepliesTab'
 
 const settingGroups = {
-  general: ['overview', 'welcome', 'onboarding', 'afk', 'leveling'],
+  general: ['overview', 'welcome', 'onboarding', 'afk', 'leveling', 'replies'],
   people: ['members', 'roles', 'bans', 'automod'],
   integrations: ['webhooks', 'bots', 'emoji-stats'],
   management: ['audit', 'insights', 'danger']
@@ -70,6 +71,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
     { id: 'insights', node: <InsightsTab server={server} /> },
     { id: 'onboarding', node: <OnboardingTab server={server} /> },
     { id: 'leveling', node: <LevelingTab server={server} /> },
+    { id: 'replies', node: <SavedRepliesTab serverId={server.id} /> },
     { id: 'danger', node: <DangerTab server={server} onClose={onClose} /> }
   ]
   const tabContent = (

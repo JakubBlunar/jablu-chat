@@ -14,6 +14,7 @@
     "insights": "Insights",
     "onboarding": "Join wizard",
     "leveling": "Leveling",
+    "replies": "Saved replies",
     "danger": "Danger Zone"
   },
   "actions": {
@@ -30,6 +31,16 @@
     "saveChanges": "Save Changes",
     "remove": "Remove",
     "loading": "Loading…"
+  },
+  "replies": {
+    "title": "Saved replies",
+    "hint": "Up to 20 named replies. Choosing one while typing inserts it into the draft.",
+    "name": "Name",
+    "body": "Reply",
+    "add": "Add reply",
+    "edit": "Edit",
+    "empty": "No saved replies yet.",
+    "error": "Could not save that reply."
   },
   "overview": {
     "nameLabel": "Server Name",

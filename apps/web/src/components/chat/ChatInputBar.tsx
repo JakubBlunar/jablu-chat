@@ -52,7 +52,8 @@ export const ChatInputBar = forwardRef<ChatInputBarHandle, ChatInputBarProps>(fu
     botCommands,
     onBotCommandPick,
     customEmojis,
-    onEditLastMessage
+    onEditLastMessage,
+    savedReplies
   },
   ref
 ) {
@@ -109,6 +110,7 @@ export const ChatInputBar = forwardRef<ChatInputBarHandle, ChatInputBarProps>(fu
     botCommands,
     onBotCommandPick,
     customEmojis,
+    savedReplies,
     taRef,
     wrapperRef
   })

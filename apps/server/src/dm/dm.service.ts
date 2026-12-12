@@ -581,7 +581,10 @@ export class DmService {
       where: { id: messageId, directConversationId: conversationId }
     })
     if (!message) throw new NotFoundException('Message not found')
-    if (message.deleted) return { id: messageId, deleted: true }
+    if (message.deleted) {
+      await this.prisma.personalReminder.deleteMany({ where: { messageId } })
+      return { id: messageId, deleted: true }
+    }
     if (message.authorId !== userId) {
       throw new ForbiddenException('You can only delete your own messages')
     }
@@ -590,6 +593,7 @@ export class DmService {
       where: { id: messageId },
       data: { deleted: true, deletedAt: new Date(), content: null }
     })
+    await this.prisma.personalReminder.deleteMany({ where: { messageId } })
 
     return { id: messageId, deleted: true }
   }

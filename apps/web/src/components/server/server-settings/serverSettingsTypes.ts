@@ -1,4 +1,4 @@
-export type Tab = 'overview' | 'welcome' | 'afk' | 'roles' | 'members' | 'bans' | 'webhooks' | 'bots' | 'emoji-stats' | 'automod' | 'audit' | 'insights' | 'onboarding' | 'leveling' | 'danger'
+export type Tab = 'overview' | 'welcome' | 'afk' | 'roles' | 'members' | 'bans' | 'webhooks' | 'bots' | 'emoji-stats' | 'automod' | 'audit' | 'insights' | 'onboarding' | 'leveling' | 'replies' | 'danger'
 
 export const SERVER_TABS: Tab[] = [
   'overview',
@@ -15,6 +15,7 @@ export const SERVER_TABS: Tab[] = [
   'insights',
   'onboarding',
   'leveling',
+  'replies',
   'danger'
 ]
 

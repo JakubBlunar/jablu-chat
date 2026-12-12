@@ -1,3 +1,4 @@
+import { InAppNotificationKind } from '../prisma-client'
 import { ServerEventsService } from './server-events.service'
 import { createMockPrismaService, type MockPrismaService } from '../__mocks__/prisma.mock'
 
@@ -12,6 +13,28 @@ function createService(prisma: MockPrismaService): ServerEventsService {
     stub // roles
   )
 }
+
+describe('ServerEventsService reminders', () => {
+  it('still tells every interested member 30 minutes before the event', async () => {
+    const prisma = createMockPrismaService()
+    const notifications = { dispatch: jest.fn().mockResolvedValue(undefined) }
+    const service = new ServerEventsService(prisma as any, { client: {} } as any, notifications as any, {} as any, {} as any, {} as any)
+    prisma.serverEvent.findUnique.mockResolvedValue({ name: 'Game night', serverId: 'server-1', status: 'scheduled' })
+    prisma.eventInterest.findMany.mockResolvedValue([{ userId: 'a' }, { userId: 'b' }])
+
+    await (service as any).sendReminderNotification('event-1')
+
+    expect(notifications.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userIds: ['a', 'b'],
+        kind: InAppNotificationKind.server_event,
+        dedupeKey: 'event:event-1',
+        push: true,
+        payload: expect.objectContaining({ state: 'soon', eventId: 'event-1' })
+      })
+    )
+  })
+})
 
 describe('ServerEventsService cleanup', () => {
   let prisma: MockPrismaService

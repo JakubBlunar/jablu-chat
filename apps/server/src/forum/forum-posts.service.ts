@@ -15,6 +15,7 @@ const postInclude = {
     select: { id: true, url: true, title: true, description: true, imageUrl: true, siteName: true }
   },
   forumPostTags: { include: { tag: true } },
+  answerMessage: { select: { id: true, content: true, author: { select: authorSelect } } },
   threadMessages: {
     where: { deleted: false },
     orderBy: { createdAt: 'desc' as const },
@@ -46,7 +47,7 @@ export class ForumPostsService {
   }
 
   private mapPostToWire(post: PostWithRelations, replyCount: number) {
-    const { threadMessages, forumPostTags, reactions, ...rest } = post
+    const { threadMessages, forumPostTags, reactions, answerMessage, ...rest } = post
     const lastActivity = threadMessages?.[0]?.createdAt ?? post.createdAt
     const reactionMap = new Map<string, { emoji: string; count: number; userIds: string[]; isCustom: boolean }>()
     for (const r of reactions) {
@@ -60,7 +61,10 @@ export class ForumPostsService {
       replyCount,
       lastActivityAt: lastActivity instanceof Date ? lastActivity.toISOString() : lastActivity,
       tags: forumPostTags.map((pt) => pt.tag),
-      reactions: [...reactionMap.values()]
+      reactions: [...reactionMap.values()],
+      answer: answerMessage
+        ? { id: answerMessage.id, content: answerMessage.content, author: answerMessage.author }
+        : null
     }
   }
 
@@ -72,7 +76,8 @@ export class ForumPostsService {
     cursor?: string,
     limit = 25,
     tagIds: string[] = [],
-    query = ''
+    query = '',
+    answered?: 'open' | 'answered'
   ) {
     await this.requireForumChannel(channelId, userId)
     const take = Math.min(Math.max(1, limit), 50)
@@ -85,7 +90,17 @@ export class ForumPostsService {
       ...(tagId ? { forumPostTags: { some: { tagId } } } : {})
     }
 
-    const selection = await forumPage(this.prisma, channelId, sort, tagId, cursor, take, tagIds, query.trim())
+    const selection = await forumPage(
+      this.prisma,
+      channelId,
+      sort,
+      tagId,
+      cursor,
+      take,
+      tagIds,
+      query.trim(),
+      answered
+    )
     const rows = selection.page.length
       ? await this.prisma.message.findMany({
           where: { ...where, id: { in: selection.page.map((row) => row.id) } },
@@ -247,6 +262,37 @@ export class ForumPostsService {
     return wire
   }
 
+  async setAnswer(channelId: string, postId: string, userId: string, messageId: string | null) {
+    const channel = await this.requireForumChannel(channelId, userId)
+    const post = await this.prisma.message.findFirst({
+      where: { id: postId, channelId, deleted: false, threadParentId: null }
+    })
+    if (!post) throw new NotFoundException('Post not found')
+    if (post.authorId !== userId) {
+      const perms = await this.roles.getChannelPermissions(channel.serverId, channelId, userId)
+      if (!hasPermission(perms, Permission.MANAGE_MESSAGES)) {
+        throw new ForbiddenException('Only the author or a moderator can mark an answer')
+      }
+    }
+    if (messageId) {
+      const reply = await this.prisma.message.findFirst({
+        where: { id: messageId, threadParentId: postId, deleted: false }
+      })
+      if (!reply) throw new BadRequestException('Answer must be a reply on this post')
+    }
+    const updated = await this.prisma.message.update({
+      where: { id: postId },
+      data: { answerMessageId: messageId },
+      include: postInclude
+    })
+    const replyCount = await this.prisma.message.count({
+      where: { threadParentId: postId, deleted: false }
+    })
+    const wire = this.mapPostToWire(updated, replyCount)
+    this.events.emit('forum:post:updated', { channelId, serverId: channel.serverId, post: wire })
+    return wire
+  }
+
   async deletePost(channelId: string, postId: string, userId: string) {
     const channel = await this.requireForumChannel(channelId, userId)
     const post = await this.prisma.message.findFirst({
@@ -266,6 +312,7 @@ export class ForumPostsService {
       where: { id: postId },
       data: { deleted: true, deletedAt: new Date(), content: null, title: null }
     })
+    await this.prisma.personalReminder.deleteMany({ where: { messageId: postId } })
 
     this.events.emit('forum:post:deleted', { channelId, serverId: channel.serverId, postId })
     return { id: postId, deleted: true }

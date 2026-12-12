@@ -50,13 +50,14 @@ export async function forumPage(
   value: string | undefined,
   take: number,
   tagIds: string[] = [],
-  query = ''
+  query = '',
+  answered?: 'open' | 'answered'
 ) {
   const tags = [...new Set(tagId ? [tagId, ...tagIds] : tagIds)].sort()
   const scope =
-    query || tags.length > 1
+    query || tags.length > 1 || answered
       ? createHash('sha256')
-          .update(JSON.stringify([tags, query]))
+          .update(answered ? JSON.stringify([tags, query, answered]) : JSON.stringify([tags, query]))
           .digest('hex')
       : tags[0]
   const cursor = decode(value, channelId, sort, scope)
@@ -92,6 +93,13 @@ export async function forumPage(
           OR strpos(lower(p.content), lower(${query})) > 0
           OR EXISTS (SELECT 1 FROM users u WHERE u.id = p.author_id AND strpos(lower(u.username), lower(${query})) > 0))`
             : Prisma.empty
+        }
+        ${
+          answered === 'open'
+            ? Prisma.sql`AND p.answer_message_id IS NULL`
+            : answered === 'answered'
+              ? Prisma.sql`AND p.answer_message_id IS NOT NULL`
+              : Prisma.empty
         }
     ), page AS (
       SELECT id, activity FROM ranked ${boundary} ORDER BY activity DESC, id DESC LIMIT ${take + 1}

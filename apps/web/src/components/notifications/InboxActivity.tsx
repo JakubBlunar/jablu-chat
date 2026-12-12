@@ -4,6 +4,7 @@ import SimpleBar from 'simplebar-react'
 import type { InAppNotificationDto } from '@/lib/api/types'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { openConversation } from '@/lib/conversationNavigation'
+import { useEventStore } from '@/stores/event.store'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { useNotificationCenterStore } from '@/stores/notificationCenter.store'
 import { getDmCallUrl } from '@chat/shared'
@@ -72,6 +73,10 @@ function titleFor(n: InAppNotificationDto, t: TFunction<'nav'>, language: string
     case 'announcement': {
       const title = typeof p.title === 'string' ? p.title : null
       return title ?? t('notificationAnnouncement')
+    }
+    case 'reminder': {
+      const name = typeof p.eventName === 'string' ? p.eventName : null
+      return name ? t('notificationReminderEvent', { name }) : t('notificationReminder')
     }
     default:
       return t('notificationGeneric')
@@ -186,6 +191,13 @@ function iconFor(kind: InAppNotificationDto['kind']) {
           <path d="M7 12v6a2 2 0 0 0 4 0v-4" />
         </svg>
       )
+    case 'reminder':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2 2M9 3h6" />
+        </svg>
+      )
     default:
       return null
   }
@@ -259,6 +271,29 @@ export function InboxActivity({ onNavigate }: { onNavigate: () => void }) {
         } else if (n.kind === 'dm_call') {
           if (typeof p.conversationId === 'string' && typeof p.callId === 'string') {
             navigate(getDmCallUrl(p.conversationId, p.callId))
+          }
+        } else if (n.kind === 'reminder') {
+          const serverId = typeof p.serverId === 'string' ? p.serverId : null
+          const channelId = typeof p.channelId === 'string' ? p.channelId : null
+          const messageId = typeof p.messageId === 'string' ? p.messageId : null
+          const conversationId = typeof p.conversationId === 'string' ? p.conversationId : null
+          const eventId = typeof p.eventId === 'string' ? p.eventId : null
+          const threadParentId = typeof p.threadParentId === 'string' ? p.threadParentId : null
+          if (conversationId && messageId) {
+            void openConversation({
+              target: { kind: 'dm', conversationId },
+              position: { kind: 'message', messageId },
+              source: 'inbox'
+            })
+          } else if (serverId && channelId && messageId) {
+            void openConversation({
+              target: { kind: 'channel', serverId, channelId },
+              position: { kind: 'message', messageId, threadParentId },
+              source: 'inbox'
+            })
+          } else if (serverId && eventId) {
+            useEventStore.getState().openEvent(serverId, eventId)
+            void openConversation({ target: { kind: 'server', serverId }, source: 'inbox' })
           }
         } else if (n.kind === 'friend_request' || n.kind === 'friend_accepted') {
           void openConversation({ target: { kind: 'home' }, source: 'inbox' })

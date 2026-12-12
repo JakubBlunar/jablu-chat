@@ -678,6 +678,7 @@ export class MessagesService {
     await this.requireMessageChannelMember(message.channelId, userId)
 
     if (message.deleted) {
+      await this.prisma.personalReminder.deleteMany({ where: { messageId } })
       return { id: messageId, deleted: true }
     }
 
@@ -690,6 +691,11 @@ export class MessagesService {
       where: { id: messageId },
       data: { deleted: true, deletedAt: new Date(), content: null }
     })
+    await this.prisma.message.updateMany({
+      where: { answerMessageId: messageId },
+      data: { answerMessageId: null }
+    })
+    await this.prisma.personalReminder.deleteMany({ where: { messageId } })
 
     return { id: messageId, deleted: true }
   }

@@ -14,6 +14,7 @@
     "insights": "Statistiky",
     "onboarding": "Průvodce",
     "leveling": "Úrovně",
+    "replies": "Uložené odpovědi",
     "danger": "Nebezpečná zóna"
   },
   "actions": {
@@ -30,6 +31,16 @@
     "saveChanges": "Uložit změny",
     "remove": "Odebrat",
     "loading": "Načítání…"
+  },
+  "replies": {
+    "title": "Uložené odpovědi",
+    "hint": "Nejvýše 20 pojmenovaných odpovědí. Výběr při psaní vloží text do konceptu.",
+    "name": "Název",
+    "body": "Odpověď",
+    "add": "Přidat odpověď",
+    "edit": "Upravit",
+    "empty": "Zatím žádné uložené odpovědi.",
+    "error": "Odpověď se nepodařilo uložit."
   },
   "overview": {
     "nameLabel": "Název serveru",

@@ -23,6 +23,26 @@ const memberInclude = {
   roles: { include: { role: true } }
 } as const
 
+function memberProfile(member: {
+  displayName: string | null
+  bio: string | null
+  note?: string | null
+  timezone?: string | null
+  sentence?: string | null
+  avatarUrl?: string | null
+  introDismissed?: boolean
+}) {
+  return {
+    displayName: member.displayName,
+    bio: member.bio,
+    note: member.note ?? null,
+    timezone: member.timezone ?? null,
+    sentence: member.sentence ?? null,
+    avatarUrl: member.avatarUrl ?? null,
+    introDismissed: member.introDismissed ?? false
+  }
+}
+
 @Injectable()
 export class ServersService {
   constructor(
@@ -109,7 +129,14 @@ export class ServersService {
     serverId: string,
     actorId: string,
     targetUserId: string,
-    data: { displayName?: string | null; bio?: string | null }
+    data: {
+      displayName?: string | null
+      bio?: string | null
+      note?: string | null
+      timezone?: string | null
+      sentence?: string | null
+      introDismissed?: boolean
+    }
   ) {
     await this.requireMembership(serverId, actorId)
     if (actorId !== targetUserId) {
@@ -123,9 +150,20 @@ export class ServersService {
       where: { userId_serverId: { userId: targetUserId, serverId } }
     })
     if (!target) throw new NotFoundException('Member not found')
-    const patch: { displayName?: string | null; bio?: string | null } = {}
+    const patch: {
+      displayName?: string | null
+      bio?: string | null
+      note?: string | null
+      timezone?: string | null
+      sentence?: string | null
+      introDismissed?: boolean
+    } = {}
     if (data.displayName !== undefined) patch.displayName = data.displayName?.trim() || null
     if (data.bio !== undefined) patch.bio = data.bio?.trim() || null
+    if (data.note !== undefined) patch.note = data.note?.trim() || null
+    if (data.timezone !== undefined) patch.timezone = data.timezone?.trim() || null
+    if (data.sentence !== undefined) patch.sentence = data.sentence?.trim() || null
+    if (data.introDismissed !== undefined && actorId === targetUserId) patch.introDismissed = data.introDismissed
     if (Object.keys(patch).length === 0) throw new BadRequestException('No profile fields provided')
     const member = await this.prisma.serverMember.update({
       where: { userId_serverId: { userId: targetUserId, serverId } },
@@ -134,9 +172,50 @@ export class ServersService {
     if (actorId !== targetUserId) {
       await this.auditLog.log(serverId, actorId, 'member.profile.update', 'user', targetUserId, 'Updated server profile')
     }
-    const profile = { displayName: member.displayName, bio: member.bio }
+    const profile = memberProfile(member)
     this.events.emit('member:updated', { serverId, userId: targetUserId, profile })
     return profile
+  }
+
+  async uploadMemberAvatar(serverId: string, actorId: string, targetUserId: string, file: Express.Multer.File) {
+    const member = await this.editableMember(serverId, actorId, targetUserId)
+    if (member.avatarUrl) this.uploads.deleteFile(member.avatarUrl)
+    const avatarUrl = await this.uploads.saveAvatar(file)
+    const updated = await this.prisma.serverMember.update({
+      where: { userId_serverId: { userId: targetUserId, serverId } },
+      data: { avatarUrl }
+    })
+    const profile = memberProfile(updated)
+    this.events.emit('member:updated', { serverId, userId: targetUserId, profile })
+    return profile
+  }
+
+  async deleteMemberAvatar(serverId: string, actorId: string, targetUserId: string) {
+    const member = await this.editableMember(serverId, actorId, targetUserId)
+    if (member.avatarUrl) this.uploads.deleteFile(member.avatarUrl)
+    const updated = await this.prisma.serverMember.update({
+      where: { userId_serverId: { userId: targetUserId, serverId } },
+      data: { avatarUrl: null }
+    })
+    const profile = memberProfile(updated)
+    this.events.emit('member:updated', { serverId, userId: targetUserId, profile })
+    return profile
+  }
+
+  private async editableMember(serverId: string, actorId: string, targetUserId: string) {
+    await this.requireMembership(serverId, actorId)
+    if (actorId !== targetUserId) {
+      await this.roles.requirePermission(serverId, actorId, Permission.MANAGE_SERVER)
+      const server = await this.getServerOrThrow(serverId)
+      if (targetUserId === server.ownerId) {
+        throw new ForbiddenException('Cannot edit the server owner profile')
+      }
+    }
+    const target = await this.prisma.serverMember.findUnique({
+      where: { userId_serverId: { userId: targetUserId, serverId } }
+    })
+    if (!target) throw new NotFoundException('Member not found')
+    return target
   }
 
   async getServer(serverId: string, userId: string) {

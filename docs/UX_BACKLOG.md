@@ -2,29 +2,11 @@
 
 Reviewed and implemented on 22 November 2026. The audit below records the original behavior, priorities and acceptance scenarios. The table tracks the delivered interactions and the evidence from the local release candidate.
 
-## Server settings, 12 December 2026
+## Server settings, shipped 12 December 2026
 
-Walked on the local admin account, in Slovak, at 1249 × 1277. The server was `[Seed] Test Server`. Phone settings already have a grouped, searchable index (UX-15, UX-28). These items are the desktop dialog and the pages behind it.
+Walked on the local admin account, then shipped in `47a00e0` and `3c52d51`.
 
-What already works and stays as it is: member search, role and status filters, and paging; the audit log search and action filter; AutoMod as one card per filter with a toggle that applies immediately; deleting a server only after the owner types its name. Removing a bot already uses the in-app confirm.
-
-| ID | What happened | Proposal |
-| --- | --- | --- |
-| UX-38 | The desktop list is 15 flat rows in a 152 px column. `Automatická moderácia` and `Privítanie nových členov` each wrap to 52 px. The join message (`Privítanie`) and the join wizard (`Privítanie nových členov`) sit at opposite ends, while the phone index already groups them under General. Close measures 28 × 28. Danger Zone is in the same list for every manager; someone who is not the owner only sees that they cannot delete the server. The icon fallback is the first character, so this server’s icon is `[`. | Use the existing groups on desktop, and put the channel welcome next to the join wizard with names that say which is a posted message and which is the wizard. Hide Danger Zone unless the viewer is the owner, and separate it from the other groups. Size Close to the 44 px header target. Use the first letter or digit for an icon that has no image. |
-| UX-39 | The server name was changed to `[Seed] Test Server draft`, Welcome was opened, and Overview showed the original name again. Each page unmounts on a tab change. Welcome, AFK, leveling, onboarding, and a role edit are the same shape. Leveling is one checkbox that still needs Save. | Keep the draft, or ask before leaving a page with unsaved edits. A single switch can save on change and show pending and failure on that row. |
-| UX-40 | Manage opens the member’s actions in the row. Kick is a 40 × 32 icon and then a browser confirm. Ban and timeout ask for a reason with a browser prompt. | Keep the reason and the confirm in the row. Name the member and the action. Cancelling leaves the member unchanged. |
-| UX-41 | Roles opens on “Select a role to edit” while Admin and @everyone are already listed. The editor then shows all 14 permissions as one checkbox list. Save and Delete share a row, and Delete uses a browser confirm. The reorder handle is an unlabeled button. | Open the first role the viewer can edit. Group the permissions into conversation, members, and server. Confirm deletion in the app, apart from Save. Name the reorder handle. |
-| UX-42 | Deleting a webhook runs immediately. The control is the same small trash icon used for bots, and bot removal already confirms first. Emoji deletion and unban still use a browser confirm. | Confirm webhook deletion the way bot removal already does. Use that same in-app confirm for emoji deletion and unban. |
-
-**UX-38 check.** At 1280 × 800 in Slovak and English, AutoMod and Onboarding are readable without a wrapped two-line row, and the two join settings are in the same group. A manager who is not the owner does not see Danger Zone. Close is at least 44 × 44. A server named `[Seed] Test Server` with no icon shows `S`.
-
-**UX-39 check.** Edit the server name, open Welcome, and return. The typed name is still there, or a prompt offers to stay. Saving still updates the sidebar name. Repeat with a welcome message, an AFK channel, the leveling switch, and a role name.
-
-**UX-40 check.** From Manage, kick, ban, and timeout can be confirmed or cancelled with the keyboard. The ban and timeout reason is a field in the row. A cancelled action does not change the member. The existing permission gates still hide actions the viewer cannot take.
-
-**UX-41 check.** Opening Roles shows one role’s editor. Administrator is with the server permissions, not in the middle of the message permissions. Delete asks in the app and does not sit on the Save control. Reordering still persists, and the handle has a name.
-
-**UX-42 check.** Deleting a webhook asks first and leaves the webhook in place on cancel. Unban and emoji deletion use the same confirm. Copy URL still copies the webhook address.
+Desktop settings use the same groups as the phone index. The join message and the join wizard sit together. Danger Zone is hidden from anyone who is not the owner. Close is at least 44 × 44, and a server with no icon uses the first letter or digit. A page with unsaved edits keeps the draft when you open another page. Kick, ban, timeout, webhook deletion, emoji deletion, unban, and role deletion confirm inside the app. Roles open on an editable role, with permissions grouped, and the reorder handle has a name.
 
 ## Server and DM interactions and small-VPS performance
 

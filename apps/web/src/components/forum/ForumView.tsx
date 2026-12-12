@@ -7,6 +7,7 @@ import SimpleBar from 'simplebar-react'
 import { useForumStore } from '@/stores/forum.store'
 import { useChannelStore } from '@/stores/channel.store'
 import { resolveMediaUrl } from '@/lib/api'
+import { ChannelNote } from '@/components/channel/ChannelNote'
 import { CreatePostModal } from './CreatePostModal'
 import { ForumPostPanel } from './ForumPostPanel'
 import { useServerDisplayName } from '@/lib/serverProfile'
@@ -58,6 +59,9 @@ function ForumPostCard({ post, layout, onClick }: { post: ForumPost; layout: 'li
             ))}
           </div>
         )}
+        {post.answerMessageId && (
+          <p className="mb-1 text-[11px] font-semibold text-emerald-400">{t('list.answered')}</p>
+        )}
         <h3 className="line-clamp-2 text-sm font-semibold text-white">{post.title}</h3>
         <p className="mt-1 line-clamp-2 text-xs text-gray-400">
           {authorName}: {post.content}
@@ -86,6 +90,9 @@ function ForumPostCard({ post, layout, onClick }: { post: ForumPost; layout: 'li
               <TagChip key={t.id} name={t.name} color={t.color} />
             ))}
           </div>
+        )}
+        {post.answerMessageId && (
+          <p className="mb-1 text-[11px] font-semibold text-emerald-400">{t('list.answered')}</p>
         )}
         <h3 className="text-sm font-semibold text-white">{post.title}</h3>
         <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">
@@ -128,6 +135,8 @@ export function ForumView({ channelId, onOpenNav }: { channelId: string; onOpenN
   const posts = useForumStore((s) => s.posts)
   const tags = useForumStore((s) => s.tags)
   const sortOrder = useForumStore((s) => s.sortOrder)
+  const answerFilter = useForumStore((s) => s.answerFilter)
+  const setAnswerFilter = useForumStore((s) => s.setAnswerFilter)
   const layout = useForumStore((s) => s.layout)
   const activeTagIds = useForumStore((s) => s.activeTagIds)
   const searchQuery = useForumStore((s) => s.searchQuery)
@@ -197,6 +206,7 @@ export function ForumView({ channelId, onOpenNav }: { channelId: string; onOpenN
           )}
           <h2 className="text-[15px] font-semibold text-white">{channel?.name ?? t('forumDefaultName')}</h2>
         </header>
+        {channel && <ChannelNote channel={channel} />}
 
         <SimpleBar className="flex min-h-0 flex-1 flex-col">
           <div className="mx-auto w-full max-w-4xl px-4 py-4">
@@ -227,6 +237,22 @@ export function ForumView({ channelId, onOpenNav }: { channelId: string; onOpenN
                 </svg>
                 {tForum('create.newPost')}
               </Button>
+            </div>
+
+            <div className="mt-3 flex items-center gap-1">
+              {(['all', 'open', 'answered'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  aria-pressed={answerFilter === filter}
+                  onClick={() => setAnswerFilter(filter)}
+                  className={`rounded-full px-2.5 py-1 text-xs ${
+                    answerFilter === filter ? 'bg-primary/20 text-primary' : 'bg-surface-darkest text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {tForum(filter === 'all' ? 'list.allPosts' : filter === 'open' ? 'list.open' : 'list.answered')}
+                </button>
+              ))}
             </div>
 
             {/* Sort & Tag Filter */}

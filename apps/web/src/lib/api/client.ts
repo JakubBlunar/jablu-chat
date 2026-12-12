@@ -11,6 +11,7 @@ import type {
   CreateEventInput,
   DetectedActivity,
   ForgotPasswordRequest,
+  ForumPost,
   ForumTag,
   GameDetectable,
   Invite,
@@ -29,6 +30,7 @@ import type {
   RegisteredGame,
   ResetPasswordRequest,
   ServerEvent,
+  ServerProfile,
   StatusDurationPreset,
   UpdateEventInput,
   UpdateProfileInput,
@@ -952,6 +954,45 @@ export class ApiClient {
 
   deleteServerIcon(serverId: string): Promise<unknown> {
     return this.delete(`/api/servers/${serverId}/icon`)
+  }
+
+  uploadServerAvatar(serverId: string, userId: string, file: File): Promise<ServerProfile> {
+    return this.fetchWithFormData<ServerProfile>(`/api/servers/${serverId}/members/${userId}/avatar`, 'avatar', file)
+  }
+
+  deleteServerAvatar(serverId: string, userId: string): Promise<ServerProfile> {
+    return this.delete<ServerProfile>(`/api/servers/${serverId}/members/${userId}/avatar`)
+  }
+
+  listSavedReplies(serverId: string): Promise<{ id: string; name: string; body: string }[]> {
+    return this.get(`/api/servers/${serverId}/saved-replies`)
+  }
+
+  createSavedReply(serverId: string, data: { name: string; body: string }) {
+    return this.post<{ id: string; name: string; body: string }>(`/api/servers/${serverId}/saved-replies`, data)
+  }
+
+  updateSavedReply(serverId: string, id: string, data: { name?: string; body?: string }) {
+    return this.patch<{ id: string; name: string; body: string }>(`/api/servers/${serverId}/saved-replies/${id}`, data)
+  }
+
+  deleteSavedReply(serverId: string, id: string): Promise<void> {
+    return this.delete<void>(`/api/servers/${serverId}/saved-replies/${id}`)
+  }
+
+  createReminder(data: { messageId?: string; eventId?: string; fireAt: string }) {
+    return this.post('/api/reminders', data)
+  }
+
+  cancelReminder(target: { messageId?: string; eventId?: string }): Promise<void> {
+    const params = new URLSearchParams()
+    if (target.messageId) params.set('messageId', target.messageId)
+    if (target.eventId) params.set('eventId', target.eventId)
+    return this.delete<void>(`/api/reminders?${params}`)
+  }
+
+  setForumAnswer(channelId: string, postId: string, messageId: string | null) {
+    return this.put<ForumPost>(`/api/channels/${channelId}/posts/${postId}/answer`, { messageId })
   }
 
   deleteServer(serverId: string): Promise<void> {

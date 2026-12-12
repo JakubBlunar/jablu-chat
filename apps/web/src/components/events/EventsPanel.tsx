@@ -6,6 +6,7 @@ import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { useEventStore } from '@/stores/event.store'
 import { api } from '@/lib/api'
 import { formatEventSchedule } from '@/lib/eventTime'
+import { RemindDialog } from '@/components/chat/RemindDialog'
 import { CreateEventWizard } from './CreateEventWizard'
 import { EventDetail } from './EventDetail'
 
@@ -30,6 +31,8 @@ function EventCard({
   onJoinVoice?: () => void
 }) {
   const { t } = useTranslation('events')
+  const { t: tChat } = useTranslation('chat')
+  const [remindOpen, setRemindOpen] = useState(false)
   const isActive = event.status === 'active'
 
   return (
@@ -130,6 +133,18 @@ function EventCard({
               <span className="ml-0.5 opacity-70">{event.interestedCount}</span>
             )}
           </button>
+          {(event.status === 'scheduled' || event.status === 'active') && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setRemindOpen(true)
+              }}
+              className="rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-gray-400 transition hover:bg-white/10 hover:text-white"
+            >
+              {tChat('actionRemindMe')}
+            </button>
+          )}
 
           {isActive && event.locationType === 'voice_channel' && event.channelId && onJoinVoice && (
             <button
@@ -149,6 +164,13 @@ function EventCard({
           )}
         </div>
       </div>
+      {remindOpen && (
+        <RemindDialog
+          eventId={event.id}
+          eventStartAt={event.startAt}
+          onClose={() => setRemindOpen(false)}
+        />
+      )}
     </div>
   )
 }

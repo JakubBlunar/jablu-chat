@@ -8,6 +8,11 @@ export type Member = {
   serverId: string
   displayName?: string | null
   bio?: string | null
+  note?: string | null
+  timezone?: string | null
+  sentence?: string | null
+  avatarUrl?: string | null
+  introDismissed?: boolean
   roleIds: string[]
   joinedAt: string
   mutedUntil?: string | null

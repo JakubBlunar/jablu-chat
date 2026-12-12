@@ -191,9 +191,11 @@ function ProfileCardContent({
   const { t: tProfile } = useTranslation('profile')
   const currentUserId = useAuthStore((s) => s.user?.id)
   const displayName = useServerDisplayName(user, user.serverId)
-  const serverBio = useMemberStore((s) =>
-    user.serverId ? s.members.find((m) => m.serverId === user.serverId && m.userId === user.id)?.bio : undefined
+  const serverProfile = useMemberStore((s) =>
+    user.serverId ? s.members.find((m) => m.serverId === user.serverId && m.userId === user.id) : undefined
   )
+  const serverBio = serverProfile?.bio
+  const avatarUrl = serverProfile?.avatarUrl || user.avatarUrl
   const { t: tNav } = useTranslation('nav')
   const currentServerId = useServerStore((s) => s.currentServerId)
   const currentServer = useServerStore((s) =>
@@ -296,7 +298,7 @@ function ProfileCardContent({
       <div className="px-4 pb-3">
         <div className="-mt-8">
           <div className="inline-block rounded-full border-[5px] border-surface-overlay">
-            <UserAvatar username={user.username} avatarUrl={user.avatarUrl} size="lg" showStatus status={user.status} />
+            <UserAvatar username={user.username} avatarUrl={avatarUrl} size="lg" showStatus status={user.status} />
           </div>
         </div>
 
@@ -329,6 +331,21 @@ function ProfileCardContent({
 
         <div className="my-3 border-t border-white/10" />
 
+        {serverProfile?.sentence && (
+          <p className="mb-3 text-sm text-gray-100">{serverProfile.sentence}</p>
+        )}
+        {serverProfile?.note && (
+          <div className="mb-3">
+            <SectionHeading className="mb-0.5">{tNav('profileNote')}</SectionHeading>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-200">{serverProfile.note}</p>
+          </div>
+        )}
+        {serverProfile?.timezone && (
+          <div className="mb-3">
+            <SectionHeading className="mb-0.5">{tNav('profileTimezone')}</SectionHeading>
+            <p className="text-sm text-gray-200">{serverProfile.timezone}</p>
+          </div>
+        )}
         {serverBio && (
           <div className="mb-3">
             <SectionHeading className="mb-0.5">{tNav('profileDescription')}</SectionHeading>

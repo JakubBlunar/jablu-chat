@@ -84,6 +84,8 @@ export type MockPrismaService = {
   botApplication: MockModel
   botCommand: MockModel
   registeredGame: MockModel
+  savedReply: MockModel
+  personalReminder: MockModel
   $transaction: jest.Mock
   $executeRaw: jest.Mock
   $queryRaw: jest.Mock
@@ -134,6 +136,8 @@ export function createMockPrismaService(): MockPrismaService {
     botApplication: createMockModel(),
     botCommand: createMockModel(),
     registeredGame: createMockModel(),
+    savedReply: createMockModel(),
+    personalReminder: createMockModel(),
     $transaction: jest.fn((fn: (prisma: any) => Promise<any>) => fn(createMockPrismaService())),
     $executeRaw: jest.fn().mockResolvedValue(0),
     $queryRaw: jest.fn().mockResolvedValue([]),

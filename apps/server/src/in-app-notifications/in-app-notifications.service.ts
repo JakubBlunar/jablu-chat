@@ -295,12 +295,17 @@ export class InAppNotificationsService {
 
   /**
    * Kinds that live inside a channel and are therefore cleared by opening it.
+   * A personal reminder is included when it points at a channel message.
    * Everything else (moderation, role_changed, level_up, announcement,
    * server_event, friend_*) has no channel to open and clears on click or on
    * mark-all-read instead.
    */
   private channelScopedMatcher(channelId: string, includeThreads: boolean): Prisma.InAppNotificationWhereInput {
-    const kinds = [InAppNotificationKind.mention, InAppNotificationKind.reply] as InAppNotificationKind[]
+    const kinds = [
+      InAppNotificationKind.mention,
+      InAppNotificationKind.reply,
+      InAppNotificationKind.reminder
+    ] as InAppNotificationKind[]
     if (includeThreads) kinds.push(InAppNotificationKind.thread_reply)
     return {
       kind: { in: kinds },

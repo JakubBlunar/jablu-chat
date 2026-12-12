@@ -199,6 +199,7 @@ export class ServerEventsService implements OnModuleInit, OnModuleDestroy {
     })
 
     await this.removeReminder(eventId)
+    await this.prisma.personalReminder.deleteMany({ where: { eventId } })
 
     const formatted = this.formatEvent(updated, userId)
     this.eventBus.emit('event:cancelled', { serverId: updated.serverId, event: formatted })

@@ -181,6 +181,7 @@ export type InAppNotificationKind =
   | 'server_event'
   | 'announcement'
   | 'friend_accepted'
+  | 'reminder'
 
 export type InAppNotificationDto = {
   id: string

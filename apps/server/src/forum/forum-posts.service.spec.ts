@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing'
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common'
+import { Permission } from '@chat/shared'
 import { ForumPostsService } from './forum-posts.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { RolesService } from '../roles/roles.service'
@@ -275,6 +276,65 @@ describe('ForumPostsService', () => {
     it('throws if post not found', async () => {
       prisma.message.findFirst.mockResolvedValue(null)
       await expect(service.lockPost(channelId, 'nonexistent', userId)).rejects.toThrow(NotFoundException)
+    })
+  })
+
+  describe('setAnswer', () => {
+    beforeEach(() => mockForumChannel())
+
+    it('lets the author mark a reply, and a second mark replaces the first', async () => {
+      prisma.message.findFirst
+        .mockResolvedValueOnce(makePost())
+        .mockResolvedValueOnce({ id: 'reply-1', threadParentId: 'post-1', deleted: false })
+        .mockResolvedValueOnce(makePost({ answerMessageId: 'reply-1' }))
+        .mockResolvedValueOnce({ id: 'reply-2', threadParentId: 'post-1', deleted: false })
+      prisma.message.update.mockImplementation(async ({ data }: { data: { answerMessageId: string } }) =>
+        makePost({ answerMessageId: data.answerMessageId })
+      )
+
+      const first = await service.setAnswer(channelId, 'post-1', userId, 'reply-1')
+      const second = await service.setAnswer(channelId, 'post-1', userId, 'reply-2')
+
+      expect(first.answerMessageId).toBe('reply-1')
+      expect(second.answerMessageId).toBe('reply-2')
+      expect(prisma.message.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: { answerMessageId: 'reply-2' } })
+      )
+      expect(roles.getChannelPermissions).not.toHaveBeenCalled()
+    })
+
+    it('lets a moderator mark an answer on someone else\'s post', async () => {
+      prisma.message.findFirst
+        .mockResolvedValueOnce(makePost({ authorId: 'other-user' }))
+        .mockResolvedValueOnce({ id: 'reply-1', threadParentId: 'post-1', deleted: false })
+      prisma.message.update.mockResolvedValue(makePost({ authorId: 'other-user', answerMessageId: 'reply-1' }))
+      roles.getChannelPermissions.mockResolvedValue(Permission.MANAGE_MESSAGES)
+
+      const result = await service.setAnswer(channelId, 'post-1', userId, 'reply-1')
+      expect(result.answerMessageId).toBe('reply-1')
+    })
+
+    it('rejects a member who is not the author and cannot moderate', async () => {
+      prisma.message.findFirst.mockResolvedValue(makePost({ authorId: 'other-user' }))
+      roles.getChannelPermissions.mockResolvedValue(0n)
+      await expect(service.setAnswer(channelId, 'post-1', userId, 'reply-1')).rejects.toThrow(ForbiddenException)
+      expect(prisma.message.update).not.toHaveBeenCalled()
+    })
+
+    it('rejects a reply that is not on this post', async () => {
+      prisma.message.findFirst.mockResolvedValueOnce(makePost()).mockResolvedValueOnce(null)
+      await expect(service.setAnswer(channelId, 'post-1', userId, 'other-reply')).rejects.toThrow(BadRequestException)
+      expect(prisma.message.update).not.toHaveBeenCalled()
+    })
+
+    it('clears the answer', async () => {
+      prisma.message.findFirst.mockResolvedValue(makePost({ answerMessageId: 'reply-1' }))
+      prisma.message.update.mockResolvedValue(makePost({ answerMessageId: null }))
+      const result = await service.setAnswer(channelId, 'post-1', userId, null)
+      expect(result.answerMessageId).toBeNull()
+      expect(prisma.message.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { answerMessageId: null } })
+      )
     })
   })
 

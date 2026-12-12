@@ -77,6 +77,14 @@ export function eventStartedPushCopy(name: string, description?: string | null):
   }
 }
 
+export function personalReminderPushCopy(label: string): LocalizedPushCopy {
+  return {
+    en: { title: 'Reminder', body: label },
+    cs: { title: 'Připomínka', body: label },
+    sk: { title: 'Pripomienka', body: label }
+  }
+}
+
 export function eventReminderPushCopy(name: string): LocalizedPushCopy {
   return {
     en: { title: `Starting soon: ${name}`, body: 'This event starts in 30 minutes!' },

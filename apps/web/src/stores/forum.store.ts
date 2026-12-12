@@ -7,6 +7,7 @@ interface ForumState {
   posts: ForumPost[]
   tags: ForumTag[]
   sortOrder: ForumSortOrder
+  answerFilter: 'all' | 'open' | 'answered'
   activeTagIds: string[]
   searchQuery: string
   listError: boolean
@@ -32,6 +33,7 @@ interface ForumState {
     attachmentIds?: string[]
   ) => Promise<ForumPost>
   setSortOrder: (sort: ForumSortOrder) => void
+  setAnswerFilter: (filter: 'all' | 'open' | 'answered') => void
   setLayout: (layout: ForumLayout) => void
   toggleTag: (tagId: string) => void
   clearTagFilters: () => void
@@ -54,13 +56,16 @@ let listInvalidated = false
 function matchesPost(post: ForumPost, state: ForumState) {
   const query = state.searchQuery.toLowerCase().trim()
   return (
+    (state.answerFilter === 'all' ||
+      (state.answerFilter === 'open' ? !post.answerMessageId : !!post.answerMessageId)) &&
     state.activeTagIds.every((id) => post.tags?.some((tag) => tag.id === id)) &&
     (!query || [post.title, post.content, post.author?.username].some((text) => text?.toLowerCase().includes(query)))
   )
 }
 
-function postParams(sort: ForumSortOrder, tags: string[], query: string) {
+function postParams(sort: ForumSortOrder, tags: string[], query: string, answered: 'all' | 'open' | 'answered') {
   const params = new URLSearchParams({ sort })
+  if (answered !== 'all') params.set('answered', answered)
   if (tags.length === 1) params.set('tagId', tags[0])
   if (tags.length > 1) params.set('tagIds', tags.join(','))
   if (query.trim()) params.set('q', query.trim())
@@ -71,6 +76,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   posts: [],
   tags: [],
   sortOrder: 'latest_activity',
+  answerFilter: 'all',
   activeTagIds: [],
   searchQuery: '',
   listError: false,
@@ -91,6 +97,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
       posts: [],
       tags: [],
       sortOrder: defaultSortOrder ?? 'latest_activity',
+      answerFilter: 'all',
       activeTagIds: [],
       searchQuery: '',
       listError: false,
@@ -110,7 +117,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
   },
 
   fetchPosts: async () => {
-    const { channelId, sortOrder, activeTagIds } = get()
+    const { channelId, sortOrder, activeTagIds, answerFilter } = get()
     if (!channelId) return
     const request = ++pageRequest
     clearTimeout(queryTimer)
@@ -118,7 +125,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
     listInvalidated = false
     set({ isLoading: true, listError: false, posts: [], hasMore: false, nextCursor: null })
     try {
-      const params = postParams(sortOrder, activeTagIds, get().searchQuery)
+      const params = postParams(sortOrder, activeTagIds, get().searchQuery, answerFilter)
       params.set('limit', '25')
       const result = await api.get<{ posts: ForumPost[]; hasMore: boolean; nextCursor?: string | null }>(
         `/api/channels/${channelId}/posts?${params}`
@@ -127,6 +134,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
         request !== pageRequest ||
         get().channelId !== channelId ||
         get().sortOrder !== sortOrder ||
+        get().answerFilter !== answerFilter ||
         get().activeTagIds !== activeTagIds
       )
         return
@@ -147,13 +155,13 @@ export const useForumStore = create<ForumState>((set, get) => ({
   },
 
   fetchMore: async () => {
-    const { channelId, posts, isLoading, sortOrder, activeTagIds } = get()
+    const { channelId, posts, isLoading, sortOrder, activeTagIds, answerFilter } = get()
     if (!channelId || isLoading || posts.length === 0) return
     const request = ++pageRequest
     set({ isLoading: true, listError: false })
     const cursor = get().nextCursor ?? posts[posts.length - 1].id
     try {
-      const params = postParams(sortOrder, activeTagIds, get().searchQuery)
+      const params = postParams(sortOrder, activeTagIds, get().searchQuery, answerFilter)
       params.set('cursor', cursor)
       params.set('limit', '25')
       const result = await api.get<{ posts: ForumPost[]; hasMore: boolean; nextCursor?: string | null }>(
@@ -163,6 +171,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
         request !== pageRequest ||
         get().channelId !== channelId ||
         get().sortOrder !== sortOrder ||
+        get().answerFilter !== answerFilter ||
         get().activeTagIds !== activeTagIds
       )
         return
@@ -177,6 +186,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
         request !== pageRequest ||
         get().channelId !== channelId ||
         get().sortOrder !== sortOrder ||
+        get().answerFilter !== answerFilter ||
         get().activeTagIds !== activeTagIds
       )
         return
@@ -210,6 +220,11 @@ export const useForumStore = create<ForumState>((set, get) => ({
 
   setSortOrder: (sort) => {
     set({ sortOrder: sort })
+    get().fetchPosts()
+  },
+
+  setAnswerFilter: (filter) => {
+    set({ answerFilter: filter })
     get().fetchPosts()
   },
 
@@ -288,6 +303,7 @@ export const useForumStore = create<ForumState>((set, get) => ({
       posts: [],
       tags: [],
       sortOrder: 'latest_activity',
+      answerFilter: 'all',
       activeTagIds: [],
       searchQuery: '',
       listError: false,

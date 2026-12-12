@@ -4,6 +4,8 @@ import { formatBytes } from '@/lib/format-bytes'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import type { MessageComposerProps } from './composerTypes'
 import { useMessageComposer } from './hooks/useMessageComposer'
+import { EMPTY_SAVED_REPLIES, useSavedRepliesStore } from '@/stores/savedReplies.store'
+import { useServerStore } from '@/stores/server.store'
 import { OutboxMessages } from './OutboxMessages'
 export function UnifiedInput({
   mode,
@@ -18,6 +20,11 @@ export function UnifiedInput({
   threadParentId,
   dropZoneRef
 }: MessageComposerProps & { dropZoneRef?: RefObject<HTMLElement | null> }) {
+  const serverId = useServerStore((s) => (mode === 'channel' ? s.currentServerId : null))
+  const savedReplies = useSavedRepliesStore((s) => (s.serverId === serverId ? s.replies : EMPTY_SAVED_REPLIES))
+  useEffect(() => {
+    if (serverId) void useSavedRepliesStore.getState().load(serverId)
+  }, [serverId])
   const composerRef = useRef<HTMLDivElement>(null)
   const [dragOver, setDragOver] = useState(false)
   const {
@@ -223,6 +230,7 @@ export function UnifiedInput({
             onBotCommandPick={setTargetBot}
             customEmojis={customEmojis}
             onEditLastMessage={editLastOwnMessage}
+            savedReplies={savedReplies}
           />
         </div>
       </div>

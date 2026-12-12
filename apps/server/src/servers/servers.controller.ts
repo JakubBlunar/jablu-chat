@@ -148,6 +148,41 @@ export class ServersController {
     return this.servers.updateMemberRoles(id, user.id, targetUserId, dto.roleIds)
   }
 
+  @Post(':id/members/:userId/avatar')
+  @UseInterceptors(
+    FileInterceptor('avatar', {
+      storage: incomingUploadStorage(),
+      limits: { fileSize: 8 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const resolved = resolveImageMime(file)
+        if (IMAGE_MIMETYPES.has(resolved)) {
+          file.mimetype = resolved
+          cb(null, true)
+        } else {
+          cb(new BadRequestException('Only JPEG, PNG, GIF, and WebP images are allowed'), false)
+        }
+      }
+    })
+  )
+  async uploadMemberAvatar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) targetUserId: string,
+    @CurrentUser() user: { id: string },
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    if (!file) throw new BadRequestException('No file provided')
+    return this.servers.uploadMemberAvatar(id, user.id, targetUserId, file)
+  }
+
+  @Delete(':id/members/:userId/avatar')
+  deleteMemberAvatar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) targetUserId: string,
+    @CurrentUser() user: { id: string }
+  ) {
+    return this.servers.deleteMemberAvatar(id, user.id, targetUserId)
+  }
+
   @Patch(':id/members/:userId/profile')
   updateMemberProfile(
     @Param('id', ParseUUIDPipe) id: string,

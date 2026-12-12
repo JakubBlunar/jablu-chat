@@ -52,6 +52,7 @@ const SearchDrawer = lazy(() => import('@/components/search/SearchDrawer').then(
 const EditChannelModal = lazy(() =>
   import('@/components/channel/EditChannelModal').then((m) => ({ default: m.EditChannelModal }))
 )
+import { ChannelNote } from '@/components/channel/ChannelNote'
 import { ChannelInfoPanel } from '@/components/chat/ChannelInfoPanel'
 import { ChannelInfoDrawer } from '@/components/chat/ChannelInfoDrawer'
 import { TimeoutBanner } from '@/components/chat/TimeoutBanner'
@@ -806,6 +807,7 @@ export function MessageArea({ mode, contextId, memberSidebar, compactNavigation 
   return (
     <section ref={panels.ref} className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
       {channelHeader}
+      {!isDm && activeChannel?.type === 'text' && <ChannelNote channel={activeChannel} />}
 
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

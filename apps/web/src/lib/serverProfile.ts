@@ -18,6 +18,26 @@ export function memberDisplayName(member: {
   return member.displayName ?? member.user.displayName ?? member.user.username
 }
 
+export function useStoredServerAvatar(
+  serverId: string,
+  userId: string,
+  fallback: string | null | undefined
+): string | null {
+  return useMemberStore((s) => {
+    const stored = findMember(s.members, serverId, userId)
+    if (!stored) return fallback ?? null
+    return stored.avatarUrl ?? null
+  })
+}
+
+export function useServerAvatar(
+  user: { id: string; avatarUrl?: string | null } | null | undefined,
+  serverId: string | null | undefined
+): string | null {
+  const memberAvatar = useMemberStore((s) => findMember(s.members, serverId, user?.id)?.avatarUrl)
+  return memberAvatar || user?.avatarUrl || null
+}
+
 export function useServerDisplayName(
   user: { id: string; displayName?: string | null; username: string } | null | undefined,
   serverId: string | null | undefined

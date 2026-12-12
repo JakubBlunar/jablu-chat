@@ -356,6 +356,16 @@ export function ForumPostPanel({
                   <MarkdownContent content={post.content} />
                 </div>
               )}
+              {post.answer && (
+                <div className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <p className="text-[11px] font-semibold uppercase text-emerald-400">{t('post.answer')}</p>
+                  {post.answer.content && (
+                    <div className="mt-1 text-sm text-gray-200">
+                      <MarkdownContent content={post.answer.content} />
+                    </div>
+                  )}
+                </div>
+              )}
               {(post.attachments?.length ?? 0) > 0 && (
                 <MessageMediaProvider attachments={post.attachments}>
                   <div className="mt-2 flex flex-col gap-1">

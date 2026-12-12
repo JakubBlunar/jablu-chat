@@ -44,9 +44,15 @@ import { toggleMessageReactionAndRemember } from '@/lib/reactions'
 import { useEmojiStore, EMPTY_EMOJIS } from '@/stores/emoji.store'
 import { useRecentReactions } from '@/stores/reactions.store'
 import { showToast } from '@/stores/toast.store'
+import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth.store'
+import { useForumStore } from '@/stores/forum.store'
+import { useServerStore } from '@/stores/server.store'
+import { usePermissions, Permission } from '@/hooks/usePermissions'
+import { RemindDialog } from '@/components/chat/RemindDialog'
 
 const EmojiPicker = lazyWithRetry(() => import('@/components/EmojiPicker').then((m) => ({ default: m.EmojiPicker })))
-type ActionView = 'menu' | 'emoji' | 'delete' | 'forward' | 'translate' | null
+type ActionView = 'menu' | 'emoji' | 'delete' | 'forward' | 'translate' | 'remind' | null
 export type MessageContextMenuPosition = { x: number; y: number }
 export type MessageActionsHandle = {
   openContextMenu: (position: MessageContextMenuPosition, trigger: HTMLElement, linkUrl?: string) => void
@@ -159,6 +165,15 @@ function MessageActionSurface({
 }) {
   const { t } = useTranslation('chat')
   const { message, contextId } = props
+  const userId = useAuthStore((s) => s.user?.id)
+  const serverId = useServerStore((s) => (props.mode === 'channel' ? s.currentServerId : null))
+  const { has } = usePermissions(serverId)
+  const forumPost = useForumStore((s) =>
+    message.threadParentId ? s.posts.find((post) => post.id === message.threadParentId) : undefined
+  )
+  const canMarkAnswer =
+    !!message.threadParentId && !!forumPost && (forumPost.authorId === userId || has(Permission.MANAGE_MESSAGES))
+  const isAnswer = forumPost?.answerMessageId === message.id
   const actions = useMessageActionController({ ...props, onComplete: () => setView(null) })
   const close = () => setView(null)
   const deletion = useMessageDeletion(props.mode, contextId, message, close)
@@ -237,6 +252,37 @@ function MessageActionSurface({
       icon: <MessagePinIcon />,
       onClick: () => void actions.pin()
     })
+  items.push({
+    id: 'remind',
+    label: t('actionRemindMe'),
+    icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2 2M9 3h6" />
+      </svg>
+    ),
+    onClick: () => setView('remind')
+  })
+  if (canMarkAnswer)
+    items.push({
+      id: 'answer',
+      label: t(isAnswer ? 'actionClearAnswer' : 'actionMarkAnswer'),
+      icon: (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      ),
+      onClick: () => {
+        const parentId = message.threadParentId
+        const channelId = message.channelId
+        if (!parentId || !channelId) return
+        void api
+          .setForumAnswer(channelId, parentId, isAnswer ? null : message.id)
+          .then((post) => useForumStore.getState().updatePost(post))
+          .catch(() => showToast(t('actionMarkAnswerFailed'), ''))
+        setView(null)
+      }
+    })
   if (actions.canBookmark)
     items.push({
       id: 'bookmark',
@@ -308,6 +354,7 @@ function MessageActionSurface({
           onCancel={close}
         />
       )}
+      {view === 'remind' && <RemindDialog messageId={message.id} onClose={close} />}
       {view === 'forward' && <ForwardMessageModal message={message} sourceChannelId={contextId} onClose={close} />}
       {view === 'translate' && (
         <TranslateModal messageId={message.id} sourceVersion={messageTranslationVersion(message)} onClose={close} />

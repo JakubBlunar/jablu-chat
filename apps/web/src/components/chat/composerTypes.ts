@@ -40,6 +40,7 @@ export type ChatInputBarProps = {
   onBotCommandPick?: (info: { botAppId: string; commandName: string } | null) => void
   customEmojis?: CustomEmojiItem[]
   onEditLastMessage?: () => void
+  savedReplies?: { name: string; body: string }[]
 }
 
 export type PopupMode = 'none' | 'mention' | 'channel' | 'command' | 'emoji'
@@ -49,6 +50,8 @@ export type CommandItem = {
   name: string
   description: string
   tag?: string
+  /** When set, choosing the command inserts this text instead of leaving a slash command. */
+  insert?: string
   botAppId?: string
   botUser?: { username: string; avatarUrl: string | null }
 }

@@ -7,6 +7,8 @@ import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { Textarea } from '@/components/ui/Textarea'
 import { useMemberStore, type Member } from '@/stores/member.store'
 import { api } from '@/lib/api'
+import { useStoredServerAvatar } from '@/lib/serverProfile'
+import { ServerAvatarField } from './ServerAvatarField'
 
 export function ServerProfileModal({
   serverId,
@@ -68,6 +70,11 @@ function ServerProfileForm({ member, onClose }: { member: Member; onClose: () =>
   const { t } = useTranslation('nav')
   const [displayName, setDisplayName] = useState(member.displayName ?? '')
   const [bio, setBio] = useState(member.bio ?? '')
+  const [note, setNote] = useState(member.note ?? '')
+  const [timezone, setTimezone] = useState(member.timezone ?? '')
+  const [sentence, setSentence] = useState(member.sentence ?? '')
+  const serverAvatar = useStoredServerAvatar(member.serverId, member.userId, member.avatarUrl)
+  const avatarUrl = serverAvatar || member.user.avatarUrl || null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,7 +85,13 @@ function ServerProfileForm({ member, onClose }: { member: Member; onClose: () =>
         setSaving(true)
         setError(null)
         try {
-          await useMemberStore.getState().saveServerProfile(member.serverId, member.userId, { displayName, bio })
+          await useMemberStore.getState().saveServerProfile(member.serverId, member.userId, {
+            displayName,
+            bio,
+            note,
+            timezone,
+            sentence
+          })
           onClose()
         } catch (error) {
           console.error('Could not save server profile', error)
@@ -96,6 +109,13 @@ function ServerProfileForm({ member, onClose }: { member: Member; onClose: () =>
           <InlineAlert variant="error">{error}</InlineAlert>
         </div>
       )}
+      <ServerAvatarField
+        serverId={member.serverId}
+        userId={member.userId}
+        username={member.user.username}
+        avatarUrl={avatarUrl}
+        removable={Boolean(serverAvatar)}
+      />
       <Input
         id="server-profile-name"
         label={t('profileName')}
@@ -114,6 +134,32 @@ function ServerProfileForm({ member, onClose }: { member: Member; onClose: () =>
         onChange={(event) => setBio(event.target.value)}
         disabled={saving}
       />
+      <Textarea
+        id="server-profile-note"
+        label={t('profileNote')}
+        maxLength={280}
+        rows={3}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        disabled={saving}
+      />
+      <Input
+        id="server-profile-timezone"
+        label={t('profileTimezone')}
+        maxLength={64}
+        value={timezone}
+        placeholder="Europe/Bratislava"
+        onChange={(event) => setTimezone(event.target.value)}
+        disabled={saving}
+      />
+      <Input
+        id="server-profile-sentence"
+        label={t('profileSentence')}
+        maxLength={200}
+        value={sentence}
+        onChange={(event) => setSentence(event.target.value)}
+        disabled={saving}
+      />
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
@@ -122,6 +168,9 @@ function ServerProfileForm({ member, onClose }: { member: Member; onClose: () =>
           onClick={() => {
             setDisplayName('')
             setBio('')
+            setNote('')
+            setTimezone('')
+            setSentence('')
           }}
         >
           {t('profileClear')}

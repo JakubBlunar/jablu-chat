@@ -1,5 +1,7 @@
 import { useAuthStore } from '@/stores/auth.store'
+import { useMemberStore } from '@/stores/member.store'
 import { useServerStore } from '@/stores/server.store'
+import { ServerIntroPrompt } from './ServerIntroPrompt'
 import { ensureNamespacesLoaded } from '@/i18n/loadBundles'
 import { lazy, Suspense } from 'react'
 import type { ServerDialogState } from './hooks/useServerDialogState'
@@ -38,6 +40,11 @@ const ServerProfileModal = lazy(() => import('./ServerProfileModal').then((m) =>
 export function ServerDialogs({ state }: { state: ServerDialogState }) {
   const currentServer = useServerStore((s) => s.servers.find((server) => server.id === s.currentServerId) ?? null)
   const user = useAuthStore((s) => s.user)
+  const introMember = useMemberStore((s) =>
+    currentServer && user
+      ? s.members.find((member) => member.serverId === currentServer.id && member.userId === user.id && member.introDismissed === false)
+      : undefined
+  )
   const {
     channelModalOpen,
     setChannelModalOpen,
@@ -98,6 +105,7 @@ export function ServerDialogs({ state }: { state: ServerDialogState }) {
           <ServerSettingsModal server={currentServer} onClose={() => setServerSettingsOpen(false)} />
         </Suspense>
       )}
+      {introMember && !profileOpen && <ServerIntroPrompt member={introMember} />}
       {profileOpen && currentServer && user && (
         <Suspense fallback={null}>
           <ServerProfileModal serverId={currentServer.id} userId={user.id} onClose={() => setProfileOpen(false)} />

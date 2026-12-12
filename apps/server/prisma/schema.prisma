@@ -69,6 +69,7 @@ model User {
   friendRequestsSent     Friendship[]     @relation("FriendRequestsSent")
   friendRequestsReceived Friendship[]     @relation("FriendRequestsReceived")
   bookmarks              MessageBookmark[]
+  personalReminders      PersonalReminder[]
   inAppNotifications     InAppNotification[]
   inboxLater             InboxLater[]
   inboxSession           InboxSession?
@@ -207,6 +208,7 @@ model Server {
   events              ServerEvent[]
   autoModRules        AutoModRule[]
   bans                ServerBan[]
+  savedReplies        SavedReply[]
   welcomeChannel      Channel?             @relation("WelcomeChannel", fields: [welcomeChannelId], references: [id], onDelete: SetNull)
   afkChannel          Channel?             @relation("AfkChannel", fields: [afkChannelId], references: [id], onDelete: SetNull)
 
@@ -218,6 +220,14 @@ model ServerMember {
   serverId   String      @map("server_id")
   displayName String?     @map("display_name")
   bio         String?
+  /// Short note shown on this server's profile. Distinct from the longer bio.
+  note        String?     @db.VarChar(280)
+  timezone    String?     @db.VarChar(64)
+  /// One sentence a new member can leave about themselves.
+  sentence    String?     @db.VarChar(200)
+  avatarUrl   String?     @map("avatar_url")
+  /// Existing members are marked dismissed by the migration. New joins are not.
+  introDismissed Boolean  @default(false) @map("intro_dismissed")
   notifLevel NotifLevel? @map("notif_level")
   mutedUntil          DateTime?   @map("muted_until")
   mutedReason         String?     @map("muted_reason")
@@ -412,6 +422,8 @@ model Message {
   deleted                Boolean  @default(false)
   deletedAt              DateTime? @map("deleted_at")
   isLocked               Boolean  @default(false) @map("is_locked")
+  /// Forum root only. The reply marked as the answer. SetNull when that reply is deleted.
+  answerMessageId        String?  @unique @map("answer_message_id")
   webhookId              String?  @map("webhook_id")
   webhookName            String?  @map("webhook_name")
   webhookAvatarUrl       String?  @map("webhook_avatar_url")
@@ -447,6 +459,9 @@ model Message {
   bookmarks          MessageBookmark[]
   inboxThreadReadStates InboxThreadReadState[] @relation("InboxThread")
   forumPostTags      ForumPostTag[]
+  answerMessage      Message?            @relation("ForumAnswer", fields: [answerMessageId], references: [id], onDelete: SetNull)
+  answeredPosts      Message[]           @relation("ForumAnswer")
+  reminders          PersonalReminder[]
 
   @@index([channelId, createdAt])
   @@index([channelId, pinned])
@@ -644,6 +659,8 @@ enum InAppNotificationKind {
   /// Admin broadcast to every user.
   announcement
   friend_accepted
+  /// A personal reminder the user set on a message or an event.
+  reminder
 }
 
 /// Directed in-app notification (not a firehose of every channel message). Bounded per user via cap enforcement.
@@ -845,6 +862,7 @@ model ServerEvent {
   creator   User            @relation("EventCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   channel   Channel?        @relation(fields: [channelId], references: [id], onDelete: SetNull)
   interests EventInterest[]
+  reminders PersonalReminder[]
 
   @@index([serverId, startAt])
   @@index([serverId, status])
@@ -998,4 +1016,37 @@ model BotCommand {
   @@unique([botAppId, name])
   @@index([botAppId])
   @@map("bot_commands")
+}
+
+model SavedReply {
+  id        String   @id @default(uuid())
+  serverId  String   @map("server_id")
+  name      String
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, name])
+  @@map("saved_replies")
+}
+
+/// One reminder per person per message or event. Partial unique indexes live in the migration
+/// because a table unique treats NULL as distinct.
+model PersonalReminder {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  messageId String?   @map("message_id")
+  eventId   String?   @map("event_id")
+  fireAt    DateTime  @map("fire_at")
+  firedAt   DateTime? @map("fired_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message Message?     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  event   ServerEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([firedAt, fireAt])
+  @@map("personal_reminders")
 }

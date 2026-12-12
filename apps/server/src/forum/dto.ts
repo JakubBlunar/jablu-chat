@@ -5,11 +5,13 @@ import {
   IsBoolean,
   IsEnum,
   IsHexColor,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  ValidateIf,
   Min,
   MinLength
 } from 'class-validator'
@@ -80,6 +82,10 @@ export class ListForumPostsDto {
   q?: string
 
   @IsOptional()
+  @IsIn(['open', 'answered'])
+  answered?: 'open' | 'answered'
+
+  @IsOptional()
   @IsString()
   @MaxLength(2048)
   cursor?: string
@@ -89,6 +95,12 @@ export class ListForumPostsDto {
   @IsInt()
   @Min(1)
   limit?: number
+}
+
+export class SetForumAnswerDto {
+  @ValidateIf((value) => value.messageId != null)
+  @IsUUID('4')
+  messageId?: string | null
 }
 
 export class CreateForumTagDto {
