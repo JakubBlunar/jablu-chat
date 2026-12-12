@@ -1,4 +1,7 @@
 port: 7880
+# Local dev uses the short LiveKit sample key. 1.14 logs that as an error unless
+# development mode is on. Production config stays strict.
+development: true
 # Match production: accept the optional _data_track channel created by the SDK.
 enable_data_tracks: true
 rtc:

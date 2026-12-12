@@ -2,6 +2,30 @@
 
 Reviewed 27 October 2026. The initial analysis is followed by the implementation progress below.
 
+## Remaining control copies, 12 December 2026
+
+Recounted production TSX under `apps/web/src`, excluding `components/ui/` and tests: 223 files. Native `<select>` is gone (35 `Select` uses). Native `<textarea>` is down to four, and those four are composers and editors that size themselves. The copies that are still worth extracting are dialog chrome, a handful of action buttons, spinners, admin errors, and the two settings shells.
+
+The October build measured this kind of change directly. Replacing repeated class lists moved the authenticated JavaScript graph by a few kilobytes and did not change what a reader downloads in any noticeable way. Tailwind already emits each utility once. The reason to finish these is one control, one hit target, and one focus style. A shared shell for the two settings dialogs is the only extraction large enough to matter to the bundle, and even that is small next to the layout chunk.
+
+Leave these as native buttons. They are rows, tabs, and tiles, not the button component: message rows, channel rows, forum posts, inbox tabs, menu items, and the voice-tile overlays.
+
+| Order | Copy | Replacement |
+| --- | --- | --- |
+| 1 | The same close button, `rounded p-1 text-gray-400 transition hover:bg-white/10 hover:text-white`, is in `ScreenShareDialog`, `ScreenSharePicker`, `CameraSettingsModal`, `ReorderChannelsModal`, and `FriendsPage`. Each also draws its own X icon. The first three pair it with the same header row, `flex items-center justify-between border-b border-white/5 px-6 py-4`. | A `ModalHeader` on top of `ModalOverlay`: title, and `IconButton` at the header size for close. `ModalFooter` already exists and is used by five dialogs; the voice dialogs still hand-roll Cancel and the primary action beside that header. |
+| 2 | Primary actions still paste the Button classes. The same `rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-text` string is in `CreateChannelModal`, `EditChannelModal`, and `StatusSection`. `ForumView` and `ScreenShareDialog` repeat it with small differences. `AdminShared.ConfirmDeleteBtn` reimplements danger, confirm, and cancel. | `Button` with `primary`, `danger`, and `ghost`. `ConfirmDeleteBtn` becomes `Button` plus the existing `ConfirmDialog`. |
+| 3 | Eight views draw their own spinner: `ForumView`, `BansTab`, `RolePickerModal`, `ActiveSessionsSection`, `GifPicker`, `CreatePostModal`, `ServerRailList`, `MediaPreview`, and `RegisterPage`. `Button` has a ninth copy for its loading state. `Spinner` already has the sizes. | `Spinner`. The loading state inside `Button` uses it too. |
+| 4 | Admin tabs repeat `rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30` across `UsersTab`, `ServersTab`, `ModerationTab`, `InvitesTab`, `AuditLogTab`, `WebhooksTab`, `StatsTab`, `StorageTab`, and `AdminDashboard`. `RolePickerModal` has the same treatment. `InlineAlert` already has an error appearance, with a lighter red. | One error appearance. Point the admin banners at `InlineAlert`, and adjust that component if the darker admin red is the one that should win. |
+| 5 | Screen share resolution and frame rate, and camera quality, are the same segmented buttons: a row of `flex-1 rounded-md px-3 py-2`, primary when selected. | One `SegmentedControl` with a value, options, and labels. `ScreenShareDialog` and `CameraSettingsModal` are the first callers. |
+| 6 | Leveling and onboarding are a checkbox, a title, and a description inside a bordered card. `ToggleRow` already does that with the switch used by voice settings and AutoMod. Permission checkboxes in `RolesTab` stay checkboxes; they are a list of flags, not a switch. | `ToggleRow` for leveling and onboarding. |
+| 7 | User settings and server settings each implement a desktop sidebar and the phone index. User settings groups its rows and uses a 224 px sidebar. Server settings is a flat 176 px list and ignores the groups the phone index already has. Close is a different control in each. | One settings shell: groups, a sidebar button, the phone index, and the header close. Server settings then uses the groups from UX-38 without a second layout. |
+
+**Check for 1–2.** The five dialogs close from the header control and from the backdrop. Cancel and the primary action use `Button`. Creating a channel tag, saving a status, and confirming a screen share still submit once and still show the disabled state while the request runs.
+
+**Check for 3–4.** Forum, bans, role picker, sessions, GIF search, and registration show `Spinner` while loading. An admin tab error and the role picker error use the same alert. Existing retry actions stay on the alert.
+
+**Check for 5–7.** Choosing 1080p or a camera preset still updates only that choice. Leveling and onboarding read as switches and still save the same payload. At 1280 px and at 360 px, user settings and server settings share the shell, and server settings shows the General, People, Integrations, and Administration groups.
+
 ## Implementation progress
 
 - Phase 1: shared controls adopted in auth alerts, channel/forum textareas, category selection, and repeated header icon actions. Added a header size to IconButton and a prominent appearance to InlineAlert.

@@ -13,8 +13,9 @@ work.
 | [Notifications](./NOTIFICATIONS.md) | Engagement, preferences, durable records, push, fan-out limits and regression tests |
 | [Direct conversations](./CONVERSATIONS.md) | DM media, search, personal controls and group management |
 | [Message navigation audit](./MESSAGE_NAVIGATION_AUDIT.md) | Shared navigation API, ownership guards, jump entry points and local regression coverage |
-| [Backlog](./BACKLOG.md) | Prioritized scalability and reliability initiatives with acceptance criteria |
-| [UX backlog](./UX_BACKLOG.md) | Implemented interaction improvements, original UX evidence, browser verification and production startup measurements |
+| [Backlog](./BACKLOG.md) | Scalability work and the December 2026 architecture review, with acceptance criteria |
+| [UX backlog](./UX_BACKLOG.md) | Implemented interaction improvements, and the December 2026 server settings proposals |
+| [Web reuse audit](./WEB_REUSE_AUDIT.md) | Shared UI adoption, and the December 2026 list of remaining control copies |
 
 The [activity tracking guide](./ACTIVITY_TRACKING.md) covers detection, recovery,
 privacy enforcement, and verification. The [original investigation](./ACTIVITY_TRACKING_REVIEW.md)

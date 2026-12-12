@@ -54,6 +54,22 @@ RUN pnpm --filter @chat/server deploy --prod /prod && \
            /prod/node_modules/.pnpm/@electric-sql+pglite-tools@* \
            /prod/node_modules/.pnpm/@electric-sql+pglite-socket@* \
            /prod/node_modules/.pnpm/better-sqlite3@* && \
+    # Prisma Studio / `prisma dev` are not loaded by the API. Their packages stay
+    # behind after the CLI directory is removed, so drop them explicitly.
+    rm -rf /prod/node_modules/.pnpm/elkjs@* \
+           /prod/node_modules/.pnpm/remeda@* \
+           /prod/node_modules/.pnpm/fast-check@* \
+           /prod/node_modules/.pnpm/lodash@* \
+           /prod/node_modules/.pnpm/@types+lodash@* \
+           /prod/node_modules/.pnpm/@visx* \
+           /prod/node_modules/.pnpm/react@* \
+           /prod/node_modules/.pnpm/react-dom@* \
+           /prod/node_modules/.pnpm/scheduler@* \
+           /prod/node_modules/.pnpm/@radix-ui* \
+           /prod/node_modules/.pnpm/@types+react@* \
+           /prod/node_modules/.pnpm/@types+react-dom@* \
+           /prod/node_modules/.pnpm/chart.js@* \
+           /prod/node_modules/.pnpm/hono@* && \
     # Postgres only: drop non-PostgreSQL query compiler WASM from @prisma/client runtime (v7 file names)
     find /prod/node_modules -path '*/node_modules/@prisma/client/runtime/*' \( \
          -name 'query_compiler_*mysql*' -o \
@@ -69,11 +85,27 @@ RUN pnpm --filter @chat/server deploy --prod /prod && \
 
 # ─── Migration runner (target: migrate) ─────────────────────────────
 # Local `prisma` is required so `prisma.config.ts` can resolve `prisma/config` (global CLI alone does not).
+# The CLI loads Studio's data adapter, `@prisma/dev`, and `remeda` on startup, so those stay.
+# The Studio UI, local PGlite, and the npm cache do not.
 FROM node:24.14.1-alpine AS migrate
 WORKDIR /app
 RUN printf '%s\n' '{"name":"jablu-migrate","private":true,"dependencies":{"prisma":"7.10.1","dotenv":"18.0.9"}}' > package.json \
   && npm install --omit=dev \
-  && npm cache clean --force
+  && npm cache clean --force \
+  && rm -rf /root/.npm /root/.cache /tmp/* \
+            /app/node_modules/@electric-sql \
+            /app/node_modules/react \
+            /app/node_modules/react-dom \
+            /app/node_modules/scheduler \
+            /app/node_modules/elkjs \
+            /app/node_modules/es-toolkit \
+            /app/node_modules/lodash \
+            /app/node_modules/@visx \
+            /app/node_modules/@radix-ui \
+            /app/node_modules/@types \
+            /app/node_modules/chart.js \
+            /app/node_modules/hono \
+            /app/node_modules/mysql2
 COPY --from=prisma-generate /app/apps/server/prisma ./prisma
 COPY --from=prisma-generate /app/apps/server/prisma.config.ts ./prisma.config.ts
 CMD ["npx", "prisma", "migrate", "deploy"]

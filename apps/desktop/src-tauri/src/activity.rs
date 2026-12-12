@@ -564,12 +564,21 @@ fn init_thread() {
 fn init_thread() {}
 
 #[cfg(windows)]
-fn detect_all(custom: &[CustomDetectable]) -> Vec<DetectedActivity> {
-    use sysinfo::{ProcessRefreshKind, System, UpdateKind};
+fn process_name(process: &sysinfo::Process) -> String {
+    process.name().to_string_lossy().to_lowercase()
+}
 
-    let mut sys = System::new();
+#[cfg(windows)]
+fn detect_all(custom: &[CustomDetectable]) -> Vec<DetectedActivity> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+    let Ok(mut sys) = System::new() else {
+        return Vec::new();
+    };
     sys.refresh_processes_specifics(
-        ProcessRefreshKind::new()
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing()
             .with_exe(UpdateKind::OnlyIfNotSet)
             .with_cmd(UpdateKind::OnlyIfNotSet),
     );
@@ -579,7 +588,7 @@ fn detect_all(custom: &[CustomDetectable]) -> Vec<DetectedActivity> {
     let steam_running = sys
         .processes()
         .values()
-        .any(|p| p.name().to_lowercase() == "steam.exe");
+        .any(|p| process_name(p) == "steam.exe");
 
     let mut out: Vec<DetectedActivity> = Vec::new();
     let mut seen_names: Vec<String> = Vec::new();
@@ -761,7 +770,7 @@ mod win {
             let known_running = sys
                 .processes()
                 .values()
-                .any(|p| super::steam_executable(&app_id, &p.name().to_lowercase()));
+                .any(|p| super::steam_executable(&app_id, &super::process_name(p)));
             if running != 1 && !known_running {
                 continue;
             }
@@ -770,7 +779,7 @@ mod win {
                 .processes()
                 .iter()
                 .filter(|(_, p)| {
-                    let name = p.name().to_lowercase();
+                    let name = super::process_name(p);
                     super::steam_process_matches(&app_id, &name, p.exe(), install.as_deref())
                 })
                 .min_by_key(|(pid, _)| **pid);
@@ -798,7 +807,7 @@ mod win {
                 kind: "game",
                 name,
                 app_id: Some(app_id.clone()),
-                executable: Some(process.name().to_lowercase()),
+                executable: Some(super::process_name(process)),
                 details: None,
                 state: None,
                 icon_data_url,
@@ -865,13 +874,13 @@ mod win {
         let mut processes: Vec<_> = sys.processes().iter().collect();
         processes.sort_by_key(|(pid, proc_)| (proc_.start_time(), **pid));
         for (pid, proc_) in processes {
-            let exe_name = proc_.name().to_lowercase();
+            let exe_name = super::process_name(proc_);
             if super::is_system_host(&exe_name) {
                 continue;
             }
             if exe_name == "javaw.exe"
                 && !proc_.cmd().iter().any(|arg| {
-                    let arg = arg.to_lowercase();
+                    let arg = arg.to_string_lossy().to_lowercase();
                     ["minecraft", "fabricmc", "forge", "quiltmc"]
                         .iter()
                         .any(|tag| arg.contains(tag))

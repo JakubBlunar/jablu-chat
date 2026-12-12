@@ -45,7 +45,14 @@ export default defineConfig(({ command }) => {
     },
     react(),
     tailwindcss(),
-    checker({ typescript: { tsconfigPath: './tsconfig.app.json' } }),
+    checker({
+      typescript: {
+        tsconfigPath: './tsconfig.app.json',
+        // The `typescript` package is the 6.0 API so Nest and tsup can load it.
+        // Type-checking uses the TypeScript 7 binary.
+        typescriptPath: '@typescript/native'
+      }
+    }),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

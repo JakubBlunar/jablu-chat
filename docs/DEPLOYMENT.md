@@ -495,8 +495,13 @@ Also check that your provider's firewall/security group allows UDP inbound.
 
 ### TURN for restrictive networks
 
-The Compose files pin LiveKit server `v1.13.10`, locally verified with `livekit-client`
-`2.23.0` and `livekit-server-sdk` `2.19.2`. Upgrade the server image along with the
+The Compose files pin LiveKit server `v1.14.0`, locally verified with `livekit-client`
+`2.26.3` and `livekit-server-sdk` `2.20.2` (both on `@livekit/protocol` `1.56.0`).
+Server `v1.14.0` itself is built with protocol `1.55.0`. That is the newest stable
+server image; `1.56.0` only adds agent, SIP, and egress fields this app does not
+use. `v1.14.0` logs an error when an API secret is shorter than 32 characters.
+Use a longer `LIVEKIT_API_SECRET` in production. The dev config sets `development: true`
+so the local sample key can stay short. Upgrade the server image along with the
 SDKs: `docker compose pull livekit && docker compose up -d livekit`. With the
 Traefik deployment, include `-f docker-compose.yml -f docker-compose.traefik.yml`
 in both commands so the selected TURN configuration and port mappings are used.

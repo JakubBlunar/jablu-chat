@@ -32,7 +32,11 @@ RUN pnpm --filter @chat/bot build
 
 # ─── Production bundle ──────────────────────────────────────────────
 FROM build AS prod-bundle
-RUN pnpm --filter @chat/bot deploy --prod /prod
+RUN pnpm --filter @chat/bot deploy --prod /prod && \
+    # Runtime loads the musl prebuild. Drop SQLite sources and other platforms.
+    find /prod/node_modules -path '*/better-sqlite3/deps' -type d -exec rm -rf {} + && \
+    find /prod/node_modules -path '*/better-sqlite3/src' -type d -exec rm -rf {} + && \
+    find /prod/node_modules -path '*/better-sqlite3/prebuilds/*' -type d ! -name 'linuxmusl-x64' -exec rm -rf {} +
 
 # ─── Production image ───────────────────────────────────────────────
 FROM node:24.14.1-alpine
