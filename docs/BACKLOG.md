@@ -2,21 +2,10 @@
 
 Part of the [Jablu documentation](./README.md).
 
-Jablu is a chat for small communities. The next work is to measure the leftover
-reads below before changing them. Scale work is [parked](#parked-scale) until
-one community outgrows a single server.
+Jablu is a chat for small communities. Scale work is [parked](#parked-scale)
+until one community outgrows a single server.
 
 Delivered interaction work lives in the [UX backlog](./UX_BACKLOG.md).
-
-## Next: measure the leftover reads
-
-Three reads from the architecture review were left in place. Measure them on
-the local database before changing them. Skip a change that is already cheap
-for a small community.
-
-- Activity sharing reloads the members of a shared server when a report changes, and again while one is active.
-- The DM link panel scans message text with a regular expression.
-- A forum page loads every reaction user on each post, then counts replies separately.
 
 ## Completed in December 2026
 
@@ -34,11 +23,20 @@ removed so this list stays the remaining work.
 | ARCH-007 | Saved messages resolve permissions once per server and conversation | `9304573` |
 | ARCH-008 | The inbox ranks the requested page, then scans only that page | `8cbabef` |
 | ARCH-009 | Uploads stream to disk, and images over the pixel cap are rejected | `278132e` |
-| COMM-002 | Saved replies insert into the unsent draft | |
-| COMM-003 | A personal reminder fires once for the person who set it | |
-| COMM-004 | A server profile can hold a note, timezone, sentence, and picture | |
-| COMM-006 | A text or forum channel can show one short note | |
-| COMM-007 | A forum post can mark one reply as the answer | |
+| COMM-002 | Saved replies insert into the unsent draft | `eea5c47` |
+| COMM-003 | A personal reminder fires once for the person who set it | `eea5c47` |
+| COMM-004 | A server profile can hold a note, timezone, sentence, and picture | `eea5c47` |
+| COMM-006 | A text or forum channel can show one short note | `eea5c47` |
+| COMM-007 | A forum post can mark one reply as the answer | `eea5c47` |
+
+The three reads left after the architecture review were measured on 12 December
+2026 and left in place. On the local database the largest server has 13
+members, the largest direct conversation has 21 messages, and a forum page has
+6 posts. Activity membership and recipient lookups took 0.03 ms and 0.01 ms.
+The direct-message link page and its count took 0.08 ms and 0.05 ms. Forum
+reply counts and reaction rows took 0.07 ms and 0.04 ms. A rolled-back fixture
+of 5,000 direct messages made the link page 1.7 ms and the count 1.5 ms. Two
+thousand replies on one post counted in 0.25 ms. The fixture was rolled back.
 
 ## Parked: scale
 
