@@ -152,6 +152,22 @@ The setup script auto-generates `JWT_SECRET`, `JWT_REFRESH_SECRET`, `POSTGRES_PA
 `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` — don't change those unless you know what
 you're doing.
 
+### Database pool
+
+The API process is sized for the 2-vCPU deployment. It opens one PostgreSQL
+pool and logs `Database pool maximum is 10` on startup. Ordinary statements
+are cancelled after 10 seconds. Notification fan-out and the storage cleanup
+worker raise that limit to 120 seconds for their own transactions, then the
+connection returns to the pool with the 10-second limit.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_POOL_MAX` | `10` | Connections for the API process |
+| `DATABASE_POOL_IDLE_MS` | `10000` | How long an idle connection stays open |
+| `DATABASE_POOL_CONNECT_MS` | `5000` | How long a request waits for a free connection |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `10000` | Limit for ordinary statements |
+| `DATABASE_LONG_STATEMENT_TIMEOUT_MS` | `120000` | Limit for notification fan-out and storage cleanup |
+
 ### Optional: message translation (self-hosted LibreTranslate)
 
 On-demand "Translate" on any message is powered by a self-hosted
@@ -643,6 +659,11 @@ du -sh /var/lib/docker/volumes/*
 | `POSTGRES_USER`           | `chat`                   | Database user                                |
 | `POSTGRES_PASSWORD`       | (generated)              | Database password                            |
 | `DATABASE_URL`            | (generated)              | Full PostgreSQL connection string            |
+| `DATABASE_POOL_MAX`       | `10`                     | API PostgreSQL pool size                     |
+| `DATABASE_POOL_IDLE_MS`   | `10000`                  | Idle connection lifetime                     |
+| `DATABASE_POOL_CONNECT_MS` | `5000`                  | Wait for a pooled connection                 |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `10000`            | Ordinary statement limit                     |
+| `DATABASE_LONG_STATEMENT_TIMEOUT_MS` | `120000`      | Fan-out and storage cleanup statement limit  |
 | `REDIS_URL`               | `redis://redis:6379`     | Redis connection                             |
 | `JWT_SECRET`              | (generated)              | Access token signing key                     |
 | `JWT_REFRESH_SECRET`      | (generated)              | Refresh token signing key                    |

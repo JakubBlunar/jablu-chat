@@ -193,6 +193,7 @@ export class InAppNotificationsService {
       const batch = targets.slice(i, i + RECORD_BATCH_SIZE)
       const now = new Date()
       await this.prisma.$transaction(async (tx) => {
+        await this.prisma.useLongStatementTimeout(tx)
         // Different notification keys must still share one per-account retention boundary.
         await tx.$queryRaw`
           SELECT id FROM users WHERE id = ANY(${batch}::text[]) ORDER BY id FOR UPDATE

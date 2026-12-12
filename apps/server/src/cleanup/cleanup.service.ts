@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { Prisma, type StorageAudit, StorageCleanupItem } from '../prisma-client'
 import { PrismaService } from '../prisma/prisma.service'
+import { readDatabasePoolConfig } from '../prisma/pool-config'
 import { UploadsService } from '../uploads/uploads.service'
 import { PlannedFile, snapshotFile, walkFiles, deletePlannedFile, localUploadPath } from './cleanup-files'
 
@@ -572,10 +573,12 @@ export class CleanupService implements OnModuleInit {
   // Separate session lock permits durable per-item commits. Process exit releases
   // the lock; unfinished file operations remain recoverable in the manifest.
   private async exclusive<T>(run: (check: () => void) => Promise<T>): Promise<T> {
+    const pool = readDatabasePoolConfig(this.config)
     const client = new Client({
       connectionString: this.config.getOrThrow<string>('DATABASE_URL'),
-      connectionTimeoutMillis: 5000,
-      application_name: 'jablu-storage-cleanup'
+      connectionTimeoutMillis: pool.connectionTimeoutMs,
+      application_name: 'jablu-storage-cleanup',
+      options: `-c statement_timeout=${pool.longStatementTimeoutMs}`
     })
     let lost = false
     client.on('error', () => {
@@ -602,6 +605,7 @@ export class CleanupService implements OnModuleInit {
   private async claim(item: StorageCleanupItem, policy: Policy, mode: Mode, check: () => void) {
     return this.prisma.$transaction(
       async (tx) => {
+        await this.prisma.useLongStatementTimeout(tx)
         const current = await tx.storageCleanupItem.findUniqueOrThrow({ where: { id: item.id } })
         if (current.status === 'deleting') return current
         if (current.status !== 'pending') return null

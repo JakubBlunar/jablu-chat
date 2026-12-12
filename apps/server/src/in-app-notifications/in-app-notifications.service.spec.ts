@@ -29,6 +29,7 @@ describe('InAppNotificationsService', () => {
     $transaction: jest.Mock
     $executeRaw: jest.Mock
     $queryRaw: jest.Mock
+    useLongStatementTimeout: jest.Mock
   }
   let events: { emit: jest.Mock }
 
@@ -52,7 +53,8 @@ describe('InAppNotificationsService', () => {
       },
       $transaction: jest.fn(),
       $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockResolvedValue([])
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      useLongStatementTimeout: jest.fn().mockResolvedValue(1)
     }
     prisma.$transaction.mockImplementation(async (fn: (tx: typeof prisma) => Promise<void>) => fn(prisma))
     events = { emit: jest.fn() }
@@ -140,6 +142,7 @@ describe('InAppNotificationsService', () => {
     expect(prisma.channelNotifPref.findMany).toHaveBeenCalledTimes(1)
     expect(prisma.serverMember.findMany).toHaveBeenCalledTimes(1)
     expect(prisma.$transaction).toHaveBeenCalledTimes(50)
+    expect(prisma.useLongStatementTimeout).toHaveBeenCalledTimes(50)
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(100)
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(50)
     expect(events.emit).toHaveBeenCalledTimes(50)
