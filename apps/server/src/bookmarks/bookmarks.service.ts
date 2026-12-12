@@ -70,26 +70,47 @@ export class BookmarksService {
     const hasMore = bookmarks.length > limit
     if (hasMore) bookmarks.pop()
 
-    const filtered = []
-    for (const bm of bookmarks) {
-      const serverId = bm.message.channel?.serverId
-      const channelId = bm.message.channelId
+    const channelsByServer = new Map<string, string[]>()
+    const conversationIds = new Set<string>()
+    for (const bookmark of bookmarks) {
+      const serverId = bookmark.message.channel?.serverId
+      const channelId = bookmark.message.channelId
       if (serverId && channelId) {
-        try {
-          const perms = await this.roles.getChannelPermissions(serverId, channelId, userId)
-          if (!hasPermission(perms, Permission.VIEW_CHANNEL)) continue
-        } catch { continue }
+        const channels = channelsByServer.get(serverId) ?? []
+        if (!channels.includes(channelId)) channels.push(channelId)
+        channelsByServer.set(serverId, channels)
       }
-      if (bm.message.directConversationId) {
-        try {
-          const dmMember = await this.prisma.directConversationMember.findUnique({
-            where: { conversationId_userId: { conversationId: bm.message.directConversationId, userId } }
-          })
-          if (!dmMember) continue
-        } catch { continue }
-      }
-      filtered.push(bm)
+      if (bookmark.message.directConversationId) conversationIds.add(bookmark.message.directConversationId)
     }
+
+    const visibleChannels = new Set<string>()
+    await Promise.all([...channelsByServer].map(async ([serverId, channelIds]) => {
+      try {
+        const permissions = await this.roles.getChannelPermissionsForChannels(serverId, userId, channelIds)
+        for (const [channelId, bits] of permissions) {
+          if (hasPermission(bits, Permission.VIEW_CHANNEL)) visibleChannels.add(channelId)
+        }
+      } catch {
+        // A server the user left contributes no visible channels.
+      }
+    }))
+
+    const visibleConversations = new Set<string>()
+    if (conversationIds.size > 0) {
+      const memberships = await this.prisma.directConversationMember.findMany({
+        where: { userId, conversationId: { in: [...conversationIds] } },
+        select: { conversationId: true }
+      })
+      for (const membership of memberships) visibleConversations.add(membership.conversationId)
+    }
+
+    const filtered = bookmarks.filter((bookmark) => {
+      const channelId = bookmark.message.channelId
+      const serverId = bookmark.message.channel?.serverId
+      if (serverId && channelId && !visibleChannels.has(channelId)) return false
+      if (bookmark.message.directConversationId && !visibleConversations.has(bookmark.message.directConversationId)) return false
+      return true
+    })
     return { bookmarks: filtered, hasMore }
   }
 

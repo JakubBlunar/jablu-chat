@@ -5,6 +5,7 @@ import {
   DANGEROUS_PERMISSIONS,
   DEFAULT_OWNER_PERMISSIONS,
   DEFAULT_EVERYONE_PERMISSIONS,
+  hasPermission,
 } from '@chat/shared'
 import { RolesService } from './roles.service'
 import { PrismaService } from '../prisma/prisma.service'
@@ -133,6 +134,24 @@ describe('RolesService', () => {
       expect(prisma.serverMemberRole.findMany).not.toHaveBeenCalled()
       // serverMember.findUnique called exactly once (not separately by getMemberRoleIds)
       expect(prisma.serverMember.findUnique).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads membership once for every channel on a server', async () => {
+      prisma.server.findUnique.mockResolvedValue({ ownerId: 'other' })
+      prisma.serverMember.findUnique.mockResolvedValue({
+        roles: [{ roleId: 'r1', role: { permissions: Permission.VIEW_CHANNEL } }]
+      })
+      prisma.role.findFirst.mockResolvedValue({ id: 'everyone', permissions: 0n })
+      prisma.channelPermissionOverride.findMany.mockResolvedValue([
+        { channelId: 'hidden', allow: 0n, deny: Permission.VIEW_CHANNEL }
+      ])
+
+      const permissions = await service.getChannelPermissionsForChannels(serverId, userId, ['visible', 'hidden', 'visible'])
+
+      expect(prisma.serverMember.findUnique).toHaveBeenCalledTimes(1)
+      expect(prisma.channelPermissionOverride.findMany).toHaveBeenCalledTimes(1)
+      expect(hasPermission(permissions.get('visible')!, Permission.VIEW_CHANNEL)).toBe(true)
+      expect(hasPermission(permissions.get('hidden')!, Permission.VIEW_CHANNEL)).toBe(false)
     })
   })
 

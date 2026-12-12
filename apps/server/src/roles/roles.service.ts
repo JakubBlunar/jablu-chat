@@ -316,6 +316,41 @@ export class RolesService {
     )
   }
 
+  /** One membership read and one override read for every channel on a server. */
+  async getChannelPermissionsForChannels(
+    serverId: string,
+    userId: string,
+    channelIds: string[]
+  ): Promise<Map<string, bigint>> {
+    const unique = [...new Set(channelIds)]
+    const result = new Map<string, bigint>()
+    if (unique.length === 0) return result
+    const { perms: rolePerms, roleIds } = await this.getMemberPermissionsWithRoleIds(serverId, userId)
+    if (hasPermission(rolePerms, Permission.ADMINISTRATOR)) {
+      for (const channelId of unique) result.set(channelId, DEFAULT_OWNER_PERMISSIONS)
+      return result
+    }
+    const overrides = await this.prisma.channelPermissionOverride.findMany({
+      where: { channelId: { in: unique }, roleId: { in: roleIds } }
+    })
+    const byChannel = new Map<string, { allow: bigint; deny: bigint }[]>()
+    for (const override of overrides) {
+      const list = byChannel.get(override.channelId) ?? []
+      list.push({ allow: override.allow, deny: override.deny })
+      byChannel.set(override.channelId, list)
+    }
+    for (const channelId of unique) {
+      const channelOverrides = byChannel.get(channelId) ?? []
+      result.set(
+        channelId,
+        channelOverrides.length === 0
+          ? rolePerms
+          : resolveMultiRoleChannelPermissions(rolePerms, channelOverrides)
+      )
+    }
+    return result
+  }
+
   async getChannelPermissionsForUsers(
     serverId: string,
     channelId: string,
