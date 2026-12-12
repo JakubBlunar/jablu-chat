@@ -477,6 +477,23 @@ it('still opens the mobile modal immediately while details are loading', async (
   await act(async () => details.resolve({ servers: [] }))
 })
 
+it('shows only the level beside the friend action, with no experience bar', async () => {
+  enableXp()
+  render(<ProfileCard user={otherUser} onClose={jest.fn()} anchorRect={new DOMRect(100, 100, 40, 20)} />)
+  expect(await screen.findByText('Level 1')).toBeInTheDocument()
+  expect(screen.queryByText('XP')).not.toBeInTheDocument()
+  expect(screen.queryByText('0 / 200')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add Friend' })).toHaveClass('rounded-full')
+  expect(screen.getByRole('button', { name: 'Message' })).toBeInTheDocument()
+})
+
+it('offers an edit shortcut on your own server profile and no friend action', async () => {
+  render(<ProfileCard user={{ ...user, serverId: 'one' }} onClose={jest.fn()} anchorRect={null} />)
+  expect(await screen.findByRole('button', { name: 'Edit server profile' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add Friend' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Message' })).not.toBeInTheDocument()
+})
+
 it('waits for desktop content when switching from the mobile layout', async () => {
   jest.mocked(useIsMobile).mockReturnValue(true)
   const onClose = jest.fn()

@@ -21,9 +21,14 @@
     "friends": "Friends",
     "requestSent": "Request Sent",
     "cancel": "Cancel",
+    "cancelRequest": "Cancel request",
     "acceptRequest": "Accept Request",
-    "addFriend": "Add Friend"
+    "addFriend": "Add Friend",
+    "removeFriend": "Remove friend"
   },
+  "editServerProfile": "Edit server profile",
+  "removeFriendTitle": "Remove friend",
+  "removeFriendDescription": "Remove {{name}} from your friends?",
   "dm": {
     "friendsRequired": "Become friends to send messages.",
     "failed": "Failed to open conversation",

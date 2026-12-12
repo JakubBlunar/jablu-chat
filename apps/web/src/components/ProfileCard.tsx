@@ -1,10 +1,13 @@
 import type { FriendshipStatusResponse, UserStatus } from '@chat/shared'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { RoleBadge } from '@/components/ui/RoleBadge'
 import { SectionHeading } from '@/components/ui/SectionHeading'
+import { ServerProfileModal } from '@/components/server/ServerProfileModal'
+import { applyFriendshipChange } from '@/components/user/userActions'
 import { UserAvatar } from '@/components/UserAvatar'
 import { ActivityLine } from '@/components/user/ActivityLine'
 import { resolveMediaUrl } from '@/lib/api'
@@ -67,9 +70,10 @@ function ProfileCardPopup({ user, onClose, anchorRect, isMobile }: ProfileCardPr
   const cardRef = useRef<HTMLDivElement>(null)
   const [contentReady, setContentReady] = useState(false)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const [covered, setCovered] = useState(false)
   const visible = contentReady && position !== null
   const handleContentReady = useCallback(() => setContentReady(true), [])
-  useFocusTrap(cardRef, !isMobile && visible, onClose)
+  useFocusTrap(cardRef, !isMobile && visible && !covered, onClose)
 
   useLayoutEffect(() => {
     if (isMobile || !contentReady) return
@@ -111,11 +115,13 @@ function ProfileCardPopup({ user, onClose, anchorRect, isMobile }: ProfileCardPr
   useEffect(() => {
     if (isMobile) return
     const handlePointerDown = (e: PointerEvent) => {
+      if (covered) return
       if (cardRef.current && !cardRef.current.contains(e.target as Node)) {
         onClose()
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (covered) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose()
@@ -127,7 +133,7 @@ function ProfileCardPopup({ user, onClose, anchorRect, isMobile }: ProfileCardPr
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [onClose, isMobile])
+  }, [onClose, isMobile, covered])
 
   if (isMobile) {
     return createPortal(
@@ -139,7 +145,7 @@ function ProfileCardPopup({ user, onClose, anchorRect, isMobile }: ProfileCardPr
         className="max-h-[80vh] overflow-y-auto overflow-x-hidden"
       >
         <div ref={cardRef}>
-          <ProfileCardContent user={user} onClose={onClose} />
+          <ProfileCardContent user={user} onClose={onClose} onCoverChange={setCovered} />
         </div>
       </ModalOverlay>,
       document.body
@@ -156,7 +162,7 @@ function ProfileCardPopup({ user, onClose, anchorRect, isMobile }: ProfileCardPr
       style={{ left: position?.left ?? 8, top: position?.top ?? 8, visibility: visible ? 'visible' : 'hidden' }}
       className="fixed z-[90] max-h-[calc(100dvh-16px)] w-[300px] max-w-[calc(100vw-16px)] overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg bg-surface-overlay shadow-2xl ring-1 ring-black/30"
     >
-      <ProfileCardContent user={user} onClose={onClose} onReady={handleContentReady} />
+      <ProfileCardContent user={user} onClose={onClose} onReady={handleContentReady} onCoverChange={setCovered} />
     </div>,
     document.body
   )
@@ -181,11 +187,13 @@ type XpProgress = Awaited<ReturnType<typeof api.getMemberXpProgress>>
 function ProfileCardContent({
   user,
   onClose,
-  onReady
+  onReady,
+  onCoverChange
 }: {
   user: ProfileCardUser
   onClose: () => void
   onReady?: () => void
+  onCoverChange: (covered: boolean) => void
 }) {
   const { t: tChat } = useTranslation('chat')
   const { t: tProfile } = useTranslation('profile')
@@ -210,7 +218,9 @@ function ProfileCardContent({
   })
   const [mutualServers, setMutualServers] = useState<MutualServer[]>([])
   const [mutualFriends, setMutualFriends] = useState<MutualFriend[]>([])
-  const [friendshipStatus, setFriendshipStatus] = useState<FriendshipStatusResponse | null>(null)
+  const friendshipStatus = useProfileCardStore((s) =>
+    user.isBot || user.id === currentUserId ? null : (s.cache.get(user.id)?.friendshipStatus ?? null)
+  )
   const [canDm, setCanDm] = useState<boolean | null>(null)
   const [progress, setProgress] = useState<XpProgress | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -236,7 +246,6 @@ function ProfileCardContent({
       if (cached) {
         setMutualServers(cached.mutualServers)
         setMutualFriends(cached.mutualFriends)
-        setFriendshipStatus(cached.friendshipStatus)
       }
       requests.push(
         (async () => {
@@ -245,7 +254,6 @@ function ProfileCardContent({
           if (cancelled) return
           setMutualServers(detail.mutualServers)
           setMutualFriends(detail.mutualFriends)
-          setFriendshipStatus(detail.friendshipStatus)
         })(),
         refreshCanDm()
       )
@@ -281,14 +289,14 @@ function ProfileCardContent({
 
   const handleFriendshipStatusChange = useCallback(
     (status: FriendshipStatusResponse) => {
-      setFriendshipStatus(status)
+      useProfileCardStore.getState().patchFriendship(user.id, status)
       setCanDm(null)
       void refreshCanDm().catch((error: unknown) => {
         console.error('Could not refresh direct-message permissions', error)
         setLoadFailed(true)
       })
     },
-    [refreshCanDm]
+    [refreshCanDm, user.id]
   )
 
   return (
@@ -296,10 +304,31 @@ function ProfileCardContent({
       <div className="h-16 bg-primary" />
 
       <div className="px-4 pb-3">
-        <div className="-mt-8">
-          <div className="inline-block rounded-full border-[5px] border-surface-overlay">
-            <UserAvatar username={user.username} avatarUrl={avatarUrl} size="lg" showStatus status={user.status} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="-mt-8">
+            <div className="inline-block rounded-full border-[5px] border-surface-overlay">
+              <UserAvatar username={user.username} avatarUrl={avatarUrl} size="lg" showStatus status={user.status} />
+            </div>
           </div>
+          {(progress || friendshipStatus || (user.id === currentUserId && user.serverId)) && (
+            <div className="mt-2 flex shrink-0 items-center gap-1.5">
+              {currentServer?.xpEnabled && progress && (
+                <span className="flex h-8 items-center rounded-full bg-white/10 px-2.5 text-xs font-semibold text-white">
+                  {tProfile('levelLabel', { level: progress.level })}
+                </span>
+              )}
+              <FriendIconButton
+                userId={user.id}
+                name={displayName ?? user.username}
+                status={friendshipStatus}
+                onStatusChange={handleFriendshipStatusChange}
+                onCoverChange={onCoverChange}
+              />
+              {user.id === currentUserId && user.serverId && (
+                <EditServerProfileButton serverId={user.serverId} userId={user.id} onCoverChange={onCoverChange} />
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-1 flex items-center gap-2">
@@ -413,15 +442,11 @@ function ProfileCardContent({
         )}
 
         <RoleBadges userId={user.id} />
-        <XpProgressSection progress={currentServer?.xpEnabled ? progress : null} />
         <VoiceVolumeSlider userId={user.id} />
         {loadFailed && (
           <p role="alert" className="mb-3 text-xs text-red-400">
             {tChat('profileLoadFailed')}
           </p>
-        )}
-        {!user.isBot && (
-          <FriendButton userId={user.id} status={friendshipStatus} onStatusChange={handleFriendshipStatusChange} />
         )}
         <SendDmButton userId={user.id} onClose={onClose} canDm={canDm} />
       </div>
@@ -483,113 +508,177 @@ function VoiceVolumeSlider({ userId }: { userId: string }) {
   )
 }
 
-function FriendButton({
+function HeaderIconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+  tone = 'text-gray-200'
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+  tone?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-8 w-8 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/15 disabled:opacity-50 ${tone}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function FriendIconButton({
   userId,
+  name,
   status,
-  onStatusChange
+  onStatusChange,
+  onCoverChange
 }: {
   userId: string
+  name: string
   status: FriendshipStatusResponse | null
   onStatusChange: (s: FriendshipStatusResponse) => void
+  onCoverChange: (covered: boolean) => void
 }) {
   const { t } = useTranslation('profile')
   const currentUserId = useAuthStore((s) => s.user?.id)
   const [loading, setLoading] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
-  const handleSendRequest = useCallback(async () => {
+  useEffect(() => {
+    if (!confirming) return
+    onCoverChange(true)
+    return () => onCoverChange(false)
+  }, [confirming, onCoverChange])
+
+  const run = useCallback(async () => {
+    if (!status) return
     setLoading(true)
     try {
-      const res = await api.sendFriendRequest(userId)
-      onStatusChange({ status: 'pending_outgoing', friendshipId: res.friendshipId })
-    } catch {
-      /* ignore */
+      const next = await applyFriendshipChange(userId, status)
+      if (next) onStatusChange(next)
+      setConfirming(false)
+    } catch (error) {
+      console.error('Could not update friendship', error)
     } finally {
       setLoading(false)
     }
-  }, [userId, onStatusChange])
-
-  const handleAccept = useCallback(async () => {
-    if (!status?.friendshipId) return
-    setLoading(true)
-    try {
-      await api.acceptFriendRequest(status.friendshipId)
-      onStatusChange({ status: 'friends', friendshipId: status.friendshipId })
-    } catch {
-      /* ignore */
-    } finally {
-      setLoading(false)
-    }
-  }, [status, onStatusChange])
-
-  const handleCancel = useCallback(async () => {
-    if (!status?.friendshipId) return
-    setLoading(true)
-    try {
-      await api.cancelFriendRequest(status.friendshipId)
-      onStatusChange({ status: 'none', friendshipId: null })
-    } catch {
-      /* ignore */
-    } finally {
-      setLoading(false)
-    }
-  }, [status, onStatusChange])
+  }, [onStatusChange, status, userId])
 
   if (!status || userId === currentUserId) return null
 
-  if (status.status === 'friends') {
-    return (
-      <div className="mt-3">
-        <span className="block rounded-md bg-white/5 px-3 py-1.5 text-center text-sm text-green-400">
-          {t('friendship.friends')}
-        </span>
-      </div>
-    )
-  }
-
-  if (status.status === 'pending_outgoing') {
-    return (
-      <div className="mt-3 flex items-center gap-2">
-        <span className="flex-1 rounded-md bg-white/5 px-3 py-1.5 text-center text-sm text-gray-400">
-          {t('friendship.requestSent')}
-        </span>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleCancel}
-          className="rounded-md bg-white/5 px-3 py-1.5 text-sm text-gray-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
-        >
-          {t('friendship.cancel')}
-        </button>
-      </div>
-    )
-  }
-
-  if (status.status === 'pending_incoming') {
-    return (
-      <div className="mt-3 flex items-center gap-2">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleAccept}
-          className="flex-1 rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-on-solid transition hover:bg-green-700 disabled:opacity-50"
-        >
-          {t('friendship.acceptRequest')}
-        </button>
-      </div>
-    )
-  }
+  const action =
+    status.status === 'friends'
+      ? { label: t('friendship.removeFriend'), tone: 'text-green-400 hover:text-red-300', icon: <UserMinusIcon /> }
+      : status.status === 'pending_outgoing'
+        ? { label: t('friendship.cancelRequest'), tone: 'text-gray-300', icon: <UserXIcon /> }
+        : status.status === 'pending_incoming'
+          ? { label: t('friendship.acceptRequest'), tone: 'text-green-400', icon: <UserCheckIcon /> }
+          : { label: t('friendship.addFriend'), tone: 'text-gray-200', icon: <UserPlusIcon /> }
 
   return (
-    <div className="mt-3">
-      <button
-        type="button"
+    <>
+      <HeaderIconButton
+        label={action.label}
         disabled={loading}
-        onClick={handleSendRequest}
-        className="w-full rounded-md bg-white/5 px-3 py-1.5 text-sm font-medium text-gray-300 transition hover:bg-white/10 disabled:opacity-50"
+        tone={action.tone}
+        onClick={() => {
+          if (status.status === 'friends') setConfirming(true)
+          else void run()
+        }}
       >
-        {t('friendship.addFriend')}
-      </button>
-    </div>
+        {action.icon}
+      </HeaderIconButton>
+      {confirming && (
+        <ConfirmDialog
+          title={t('removeFriendTitle')}
+          description={t('removeFriendDescription', { name })}
+          confirmLabel={t('friendship.removeFriend')}
+          cancelLabel={t('friendship.cancel')}
+          busy={loading}
+          onCancel={() => {
+            if (!loading) setConfirming(false)
+          }}
+          onConfirm={() => void run()}
+        />
+      )}
+    </>
+  )
+}
+
+function EditServerProfileButton({
+  serverId,
+  userId,
+  onCoverChange
+}: {
+  serverId: string
+  userId: string
+  onCoverChange: (covered: boolean) => void
+}) {
+  const { t } = useTranslation('profile')
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    onCoverChange(true)
+    return () => onCoverChange(false)
+  }, [onCoverChange, open])
+
+  return (
+    <>
+      <HeaderIconButton label={t('editServerProfile')} onClick={() => setOpen(true)}>
+        <PencilIcon />
+      </HeaderIconButton>
+      {open && <ServerProfileModal serverId={serverId} userId={userId} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function UserPlusIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+    </svg>
+  )
+}
+
+function UserMinusIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M14 8c0-2.21-1.79-4-4-4S6 5.79 6 8s1.79 4 4 4 4-1.79 4-4zm3 2v2h6v-2h-6zM2 18v2h12v-2c0-2.66-4-4-6-4s-6 1.34-6 4z" />
+    </svg>
+  )
+}
+
+function UserCheckIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M9 12.75 11.25 15 15 9.75M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Zm6 8v-1.2c0-2-4-3.3-6-3.3-.7 0-1.5.1-2.2.3L9 13.5 7.2 15.8C5.5 16.4 4 17.5 4 18.8V20h17Z" />
+    </svg>
+  )
+}
+
+function UserXIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-1.2 6.2L16 16.4l1.4-1.4L15.2 12.8 17.4 10.6 16 9.2l-2.2 2.2L11.6 9.2 10.2 10.6l2.2 2.2-2.2 2.2 1.4 1.4 2.2-2.2ZM4 20v-1.2C4 16.4 7.1 15 10 15c.5 0 1 .1 1.5.1l1.6 1.6c-.9.2-2 .3-3.1.3-2.7 0-8 1.3-8 4V22h8.2l-1.5-1.5H4V20Z" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+    </svg>
   )
 }
 
@@ -669,29 +758,3 @@ function RoleBadges({ userId }: { userId: string }) {
   )
 }
 
-function XpProgressSection({ progress }: { progress: XpProgress | null }) {
-  const { t } = useTranslation('profile')
-  if (!progress) return null
-
-  const pct =
-    progress.xpNeededForLevel > 0
-      ? Math.min(100, Math.round((progress.xpIntoLevel / progress.xpNeededForLevel) * 100))
-      : 0
-
-  return (
-    <div className="mb-3">
-      <SectionHeading className="mb-1">{t('level')}</SectionHeading>
-      <div className="rounded-md bg-white/5 p-2">
-        <div className="flex items-baseline justify-between text-sm">
-          <span className="font-semibold text-white">{t('levelLabel', { level: progress.level })}</span>
-          <span className="text-xs text-gray-400 tabular-nums">
-            {progress.xpIntoLevel.toLocaleString(getAppIntlLocale())} / {progress.xpNeededForLevel.toLocaleString(getAppIntlLocale())} {t('xp')}
-          </span>
-        </div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-    </div>
-  )
-}

@@ -21,6 +21,7 @@ import { ReactionDetailsModal } from '@/components/chat/ReactionDetailsModal'
 import { useEmojiStore, buildNameMap, EMPTY_EMOJIS } from '@/stores/emoji.store'
 import { toggleMessageReactionAndRemember } from '@/lib/reactions'
 import { UserAvatar } from '@/components/UserAvatar'
+import { UserContextMenu } from '@/components/user/UserContextMenu'
 import { useIsMobile } from '@/hooks/useMobile'
 import { formatSmartTimestamp, formatTimeOnly } from '@/lib/format-time'
 import { editMessage } from '@/lib/messageActions'
@@ -375,22 +376,24 @@ export const MessageRow = memo(function MessageRow({
           />
           <UserAvatar username={replyName} avatarUrl={replyAuthor?.avatarUrl} size="xs" />
           {replyAuthor && onUserClick ? (
-            <button
-              type="button"
-              title={`@${replyName}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (longPressFired.current) {
-                  longPressFired.current = false
-                  return
-                }
-                onUserClick(replyAuthor.id, event.currentTarget.getBoundingClientRect())
-              }}
-              className="max-w-[40%] shrink-0 truncate rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              style={replyAuthorRoleColor ? roleColorStyle(replyAuthorRoleColor) : usernameAccentStyle(replyName)}
-            >
-              @{replyName}
-            </button>
+            <UserContextMenu userId={replyAuthor.id} name={replyName} serverId={isDm ? null : serverId}>
+              <button
+                type="button"
+                title={`@${replyName}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (longPressFired.current) {
+                    longPressFired.current = false
+                    return
+                  }
+                  onUserClick(replyAuthor.id, event.currentTarget.getBoundingClientRect())
+                }}
+                className="max-w-[40%] shrink-0 truncate rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                style={replyAuthorRoleColor ? roleColorStyle(replyAuthorRoleColor) : usernameAccentStyle(replyName)}
+              >
+                @{replyName}
+              </button>
+            </UserContextMenu>
           ) : (
             <span
               className="max-w-[40%] shrink-0 truncate font-medium"
@@ -425,9 +428,16 @@ export const MessageRow = memo(function MessageRow({
               <UserAvatar username={name} avatarUrl={avatarUrl} size="chat" />
             </div>
           ) : (
-            <button type="button" onClick={handleAuthorClick} className="col-start-1 mt-0.5 self-start">
-              <UserAvatar username={name} avatarUrl={avatarUrl} size="chat" />
-            </button>
+            <UserContextMenu
+              userId={message.authorId}
+              name={name}
+              isBot={message.author?.isBot}
+              serverId={isDm ? null : serverId}
+            >
+              <button type="button" onClick={handleAuthorClick} className="col-start-1 mt-0.5 self-start">
+                <UserAvatar username={name} avatarUrl={avatarUrl} size="chat" />
+              </button>
+            </UserContextMenu>
           )
         ) : (
           <div className="col-start-1 flex w-12 justify-center pt-1">
@@ -450,14 +460,21 @@ export const MessageRow = memo(function MessageRow({
                 {name}
               </span>
             ) : (
-              <button
-                type="button"
-                onClick={handleAuthorClick}
-                className="text-[15px] font-semibold hover:underline"
-                style={authorRoleColor ? roleColorStyle(authorRoleColor) : usernameAccentStyle(name)}
+              <UserContextMenu
+                userId={message.authorId}
+                name={name}
+                isBot={message.author?.isBot}
+                serverId={isDm ? null : serverId}
               >
-                {name}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleAuthorClick}
+                  className="text-[15px] font-semibold hover:underline"
+                  style={authorRoleColor ? roleColorStyle(authorRoleColor) : usernameAccentStyle(name)}
+                >
+                  {name}
+                </button>
+              </UserContextMenu>
             )}
             {(isWebhook || message.webhookId || message.author?.isBot) && (
               <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">BOT</span>

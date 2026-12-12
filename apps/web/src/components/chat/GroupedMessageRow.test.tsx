@@ -8,7 +8,11 @@ import { toggleGroupedReaction } from '@/lib/reactions'
 jest.mock('@/lib/reactions', () => ({ toggleGroupedReaction: jest.fn(async () => true) }))
 jest.mock('@/lib/api', () => ({ api: { get: jest.fn() } }))
 jest.mock('@/components/UserAvatar', () => ({ UserAvatar: () => null }))
-jest.mock('@/lib/serverProfile', () => ({ useServerDisplayName: (author: { username: string }) => author.username }))
+jest.mock('@/hooks/useMobile', () => ({ useIsMobile: () => false }))
+jest.mock('@/lib/serverProfile', () => ({
+  useServerDisplayName: (author: { username: string }) => author.username,
+  useServerAvatar: () => null
+}))
 jest.mock('@/stores/auth.store', () => ({
   useAuthStore: (select: (state: unknown) => unknown) => select({ user: { id: 'me' } })
 }))

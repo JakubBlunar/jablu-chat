@@ -1,7 +1,9 @@
 import { useRef, type HTMLAttributes, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ContextMenu, type ContextMenuItem } from '@/components/ui/ContextMenu'
+import { useUserMenuItems } from '@/components/user/useUserMenuItems'
 import { useAuthStore } from '@/stores/auth.store'
+import { useServerStore } from '@/stores/server.store'
 import { useVoiceConnectionStore } from '@/stores/voice-connection.store'
 import { useSettingsStore } from '@/stores/settings.store'
 
@@ -9,12 +11,16 @@ export function VoiceParticipantContextMenu({
   userId,
   channelId,
   name,
+  isBot = false,
+  serverId,
   children,
   openOnClick = false
 }: {
   userId: string
   channelId: string
   name: string
+  isBot?: boolean
+  serverId?: string | null
   children: ReactElement<HTMLAttributes<HTMLElement>>
   openOnClick?: boolean
 }) {
@@ -28,7 +34,9 @@ export function VoiceParticipantContextMenu({
   const output = useSettingsStore((s) => s.voiceOutputVolume)
   const previousVolume = useRef(100)
   const canControl = connectedChannel === channelId
-  const items: ContextMenuItem[] = self
+  const currentServerId = useServerStore((s) => s.currentServerId)
+  const userMenu = useUserMenuItems({ userId, name, isBot, serverId: serverId ?? currentServerId })
+  const voiceItems: ContextMenuItem[] = self
     ? [
         {
           id: 'output',
@@ -85,9 +93,15 @@ export function VoiceParticipantContextMenu({
           onSelect: () => useVoiceConnectionStore.getState().setVolumeOverride(userId, 100)
         }
       ]
+  const items = userMenu.items.length
+    ? [...voiceItems, { id: 'user-actions', separator: true } as const, ...userMenu.items]
+    : voiceItems
   return (
-    <ContextMenu label={name} items={items} openOnClick={openOnClick}>
-      {children}
-    </ContextMenu>
+    <>
+      <ContextMenu label={name} items={items} openOnClick={openOnClick} onOpen={userMenu.preload}>
+        {children}
+      </ContextMenu>
+      {userMenu.dialogs}
+    </>
   )
 }

@@ -12,6 +12,7 @@ import { useInboxAnchor } from '@/hooks/useInboxAnchor'
 import { useChannelAck } from '@/components/chat/hooks/useChannelAck'
 import { UnifiedInput } from '@/components/chat/UnifiedInput'
 import { UserAvatar } from '@/components/UserAvatar'
+import { UserContextMenu } from '@/components/user/UserContextMenu'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { formatSmartTimestamp } from '@/lib/format-time'
@@ -325,29 +326,33 @@ export function ForumPostPanel({
           </div>
         ) : (
           <div className="flex items-start gap-2.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                if (!post.authorId) return
-                handleUserClick(post.authorId, (e.currentTarget as HTMLElement).getBoundingClientRect())
-              }}
-              className="shrink-0"
-            >
-              <UserAvatar username={authorName} avatarUrl={post.author?.avatarUrl ?? null} size="md" />
-            </button>
+            <UserContextMenu userId={post.authorId} name={authorName} serverId={serverId}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  if (!post.authorId) return
+                  handleUserClick(post.authorId, (e.currentTarget as HTMLElement).getBoundingClientRect())
+                }}
+                className="shrink-0"
+              >
+                <UserAvatar username={authorName} avatarUrl={post.author?.avatarUrl ?? null} size="md" />
+              </button>
+            </UserContextMenu>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    if (!post.authorId) return
-                    handleUserClick(post.authorId, (e.currentTarget as HTMLElement).getBoundingClientRect())
-                  }}
-                  className="text-left text-sm font-semibold hover:underline"
-                  style={authorRoleColor ? roleColorStyle(authorRoleColor) : usernameAccentStyle(authorName)}
-                >
-                  {authorName}
-                </button>
+                <UserContextMenu userId={post.authorId} name={authorName} serverId={serverId}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      if (!post.authorId) return
+                      handleUserClick(post.authorId, (e.currentTarget as HTMLElement).getBoundingClientRect())
+                    }}
+                    className="text-left text-sm font-semibold hover:underline"
+                    style={authorRoleColor ? roleColorStyle(authorRoleColor) : usernameAccentStyle(authorName)}
+                  >
+                    {authorName}
+                  </button>
+                </UserContextMenu>
                 <time className="text-[11px] text-gray-500">{formatSmartTimestamp(post.createdAt)}</time>
                 {post.editedAt && <span className="text-[10px] text-gray-600">({t('post.edited')})</span>}
               </div>

@@ -95,6 +95,8 @@ export function VoiceParticipantRow({
       userId={participant.userId}
       channelId={channelId}
       name={member ? memberDisplayName(member) : participant.username}
+      isBot={member?.user.isBot}
+      serverId={member?.serverId}
       openOnClick={!onClick}
     >
       <li

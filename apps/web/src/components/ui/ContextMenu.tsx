@@ -47,13 +47,15 @@ export function ContextMenu({
   items,
   children,
   openOnClick = false,
-  disabled = false
+  disabled = false,
+  onOpen
 }: {
   label: string
   items: ContextMenuItem[]
   children: ReactElement<HTMLAttributes<HTMLElement>>
   openOnClick?: boolean
   disabled?: boolean
+  onOpen?: () => void
 }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -81,6 +83,7 @@ export function ContextMenu({
   }, [])
   const open = (element: HTMLElement, x: number, y: number, touch = false) => {
     if (disabled || !items.length) return
+    onOpen?.()
     cancel()
     trigger.current = element
     // Focus the actual trigger so both the sheet and popup restore it correctly.

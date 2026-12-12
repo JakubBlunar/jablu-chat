@@ -32,6 +32,8 @@ type ProfileCardState = {
    * and concurrent callers share one in-flight request.
    */
   load: (userId: string, opts?: { isBot?: boolean; force?: boolean }) => Promise<ProfileCardDetail>
+  /** Updates friendship in place so the popup and right-click menu stay in sync. */
+  patchFriendship: (userId: string, friendshipStatus: FriendshipStatusResponse) => void
 }
 
 async function fetchDetail(userId: string, isBot: boolean): Promise<ProfileCardDetail> {
@@ -96,6 +98,21 @@ export const useProfileCardStore = create<ProfileCardState>((set, get) => ({
       return Promise.resolve(cached)
     }
     return promise
+  },
+
+  patchFriendship: (userId, friendshipStatus) => {
+    set((s) => {
+      const cache = new Map(s.cache)
+      const current = cache.get(userId)
+      cache.set(userId, {
+        mutualServers: current?.mutualServers ?? [],
+        mutualFriends: current?.mutualFriends ?? [],
+        friendshipStatus,
+        // A brand-new stub must not count as fresh, or the next open would skip mutuals.
+        fetchedAt: current?.fetchedAt ?? 0
+      })
+      return { cache }
+    })
   }
 }))
 

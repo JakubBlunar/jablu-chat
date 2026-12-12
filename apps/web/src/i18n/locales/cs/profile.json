@@ -21,9 +21,14 @@
     "friends": "Přátelé",
     "requestSent": "Žádost odeslána",
     "cancel": "Zrušit",
+    "cancelRequest": "Zrušit žádost",
     "acceptRequest": "Přijmout žádost",
-    "addFriend": "Přidat přítele"
+    "addFriend": "Přidat přítele",
+    "removeFriend": "Odebrat přítele"
   },
+  "editServerProfile": "Upravit profil na serveru",
+  "removeFriendTitle": "Odebrat přítele",
+  "removeFriendDescription": "Odebrat uživatele {{name}} z přátel?",
   "dm": {
     "friendsRequired": "Abyste mohli posílat zprávy, staňte se přáteli.",
     "failed": "Konverzaci se nepodařilo otevřít",

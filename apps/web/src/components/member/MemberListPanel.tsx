@@ -8,6 +8,7 @@ import { ActivityLine } from '@/components/user/ActivityLine'
 import { useActivityStore } from '@/stores/activity.store'
 import { useAuthStore } from '@/stores/auth.store'
 import { useServerStore } from '@/stores/server.store'
+import { UserContextMenu } from '@/components/user/UserContextMenu'
 import { prefetchProfileCard } from '@/stores/profileCard.store'
 import type { Member } from '@/stores/member.store'
 import { getRoleColor } from '@/stores/member.store'
@@ -168,14 +169,20 @@ const MemberRow = memo(function MemberRow({
 
   return (
     <div role="listitem">
-      <button
-        type="button"
-        onClick={handleClick}
-        onMouseEnter={() => prefetchProfileCard(member.userId, isBot)}
-        className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-white/[0.04] ${
-          dimmed ? 'opacity-50' : ''
-        }`}
+      <UserContextMenu
+        userId={member.userId}
+        name={name}
+        isBot={isBot}
+        serverId={member.serverId}
       >
+        <button
+          type="button"
+          onClick={handleClick}
+          onMouseEnter={() => prefetchProfileCard(member.userId, isBot)}
+          className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-white/[0.04] ${
+            dimmed ? 'opacity-50' : ''
+          }`}
+        >
         <UserAvatar username={name} avatarUrl={member.user.avatarUrl} size="md" showStatus status={presence} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -207,7 +214,8 @@ const MemberRow = memo(function MemberRow({
             <p className="truncate text-xs text-gray-500">{member.user.customStatus}</p>
           ) : null}
         </div>
-      </button>
+        </button>
+      </UserContextMenu>
     </div>
   )
 })

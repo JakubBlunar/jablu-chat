@@ -5,6 +5,7 @@ import { MessageRow } from './MessageRow'
 import { ReactionPill } from './ReactionPill'
 import { ReactionDetailsModal } from './ReactionDetailsModal'
 import { UserAvatar } from '@/components/UserAvatar'
+import { UserContextMenu } from '@/components/user/UserContextMenu'
 import { useServerAvatar, useServerDisplayName } from '@/lib/serverProfile'
 import { formatSmartTimestamp } from '@/lib/format-time'
 import { aggregateReactions } from '@/lib/messageGrouping'
@@ -33,17 +34,24 @@ function GroupAuthor({
   const name = useServerDisplayName(message.author, serverId) ?? t('deletedUser')
   const avatarUrl = useServerAvatar(message.author, serverId)
   return (
-    <button
-      type="button"
-      aria-label={name}
-      className="inline-flex min-w-0 items-center gap-1.5 rounded font-semibold text-gray-100 hover:underline"
-      onClick={(event) =>
-        message.authorId && onUserClick?.(message.authorId, event.currentTarget.getBoundingClientRect())
-      }
+    <UserContextMenu
+      userId={message.authorId}
+      name={name}
+      isBot={message.author?.isBot}
+      serverId={serverId}
     >
-      <UserAvatar username={name} avatarUrl={avatarUrl} size="xs" />
-      <span className="truncate">{name}</span>
-    </button>
+      <button
+        type="button"
+        aria-label={name}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded font-semibold text-gray-100 hover:underline"
+        onClick={(event) =>
+          message.authorId && onUserClick?.(message.authorId, event.currentTarget.getBoundingClientRect())
+        }
+      >
+        <UserAvatar username={name} avatarUrl={avatarUrl} size="xs" />
+        <span className="truncate">{name}</span>
+      </button>
+    </UserContextMenu>
   )
 }
 

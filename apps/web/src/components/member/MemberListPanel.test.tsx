@@ -7,6 +7,7 @@ import { getRoleColor, type Member } from '@/stores/member.store'
 import { useActivityStore } from '@/stores/activity.store'
 import { prefetchProfileCard } from '@/stores/profileCard.store'
 
+jest.mock('@/hooks/useMobile', () => ({ useIsMobile: () => false }))
 jest.mock('@/lib/api', () => ({
   api: {},
   resolveMediaUrl: (url: string) => url
@@ -17,9 +18,10 @@ jest.mock('@/stores/auth.store', () => ({
 jest.mock('@/stores/server.store', () => ({
   useServerStore: (select: (s: { currentServerId: string }) => unknown) => select({ currentServerId: 's1' })
 }))
-jest.mock('@/stores/profileCard.store', () => ({
-  prefetchProfileCard: jest.fn()
-}))
+jest.mock('@/stores/profileCard.store', () => {
+  const actual = jest.requireActual<typeof import('@/stores/profileCard.store')>('@/stores/profileCard.store')
+  return { ...actual, prefetchProfileCard: jest.fn() }
+})
 jest.mock('@/stores/member.store', () => {
   const actual = jest.requireActual<typeof import('@/stores/member.store')>('@/stores/member.store')
   return { ...actual, getRoleColor: jest.fn(actual.getRoleColor) }
