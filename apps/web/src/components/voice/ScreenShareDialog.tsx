@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ModalFooter } from '@/components/ui/ModalFooter'
+import { ModalHeader } from '@/components/ui/ModalHeader'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { Toggle } from '@/components/ui/Toggle'
 import { isElectron } from '@/lib/electron'
@@ -53,19 +55,7 @@ export function ScreenShareDialog({
 
   return (
     <ModalOverlay onClose={onClose} zIndex="z-[200]" noPadding>
-      <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
-        <h2 className="text-lg font-semibold text-white">{t('screenShareSetup.title')}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={tCommon('close')}
-          className="rounded p-1 text-gray-400 transition hover:bg-white/10 hover:text-white"
-        >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
-          </svg>
-        </button>
-      </div>
+      <ModalHeader title={t('screenShareSetup.title')} onClose={onClose} closeLabel={tCommon('close')} />
 
       <div className="space-y-5 px-6 py-5">
         <div>
@@ -150,23 +140,14 @@ export function ScreenShareDialog({
           {failure}
         </p>
       )}
-      <div className="flex justify-end gap-3 border-t border-white/5 px-6 py-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md px-4 py-2 text-sm font-medium text-gray-300 transition hover:bg-white/10"
-        >
-          {tCommon('cancel')}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void share()}
-          className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover"
-        >
-          {t('screenShareSetup.shareScreen')}
-        </button>
-      </div>
+      <ModalFooter
+        divided
+        onCancel={onClose}
+        onConfirm={() => void share()}
+        cancelLabel={tCommon('cancel')}
+        confirmLabel={t('screenShareSetup.shareScreen')}
+        loading={busy}
+      />
     </ModalOverlay>
   )
 }

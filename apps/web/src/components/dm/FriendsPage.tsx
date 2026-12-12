@@ -2,6 +2,7 @@ import type { Friend, FriendRequest, FriendshipStatusResponse } from '@chat/shar
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { IconButton } from '@/components/ui/IconButton'
 import { StatusDot } from '@/components/ui/StatusDot'
 import { UserAvatar } from '@/components/UserAvatar'
 import { useIsMobile, useIsTablet } from '@/hooks/useMobile'
@@ -369,16 +370,9 @@ function AddFriendSection({ onClose }: { onClose: () => void }) {
     <div className="border-b border-white/5 bg-surface-dark px-4 py-3">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-medium text-white">{t('addFriend')}</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded p-1 text-gray-400 transition hover:bg-white/10 hover:text-white"
-          aria-label={tCommon('close')}
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        <IconButton label={tCommon('close')} size="sm" onClick={onClose}>
+          <XIcon />
+        </IconButton>
       </div>
       <p className="mb-3 text-xs text-gray-400">{t('addFriendHint')}</p>
       <input

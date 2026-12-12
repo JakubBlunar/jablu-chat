@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import SimpleBar from 'simplebar-react'
+import { Button } from '@/components/ui/Button'
+import { ModalHeader } from '@/components/ui/ModalHeader'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { Toggle } from '@/components/ui/Toggle'
 import { isElectron } from '@/lib/electron'
@@ -82,19 +84,7 @@ export function ScreenSharePicker() {
 
   return (
     <ModalOverlay onClose={() => setOpen(false)} zIndex="z-[200]" maxWidth="max-w-4xl" noPadding>
-      <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
-          <h2 className="text-lg font-semibold text-white">{t('screenSharePicker.title')}</h2>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label={tCommon('close')}
-            className="rounded p-1 text-gray-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
-            </svg>
-          </button>
-        </div>
+      <ModalHeader title={t('screenSharePicker.title')} onClose={() => setOpen(false)} closeLabel={tCommon('close')} />
 
         {/* Source selection */}
         <SimpleBar className="max-h-[400px] px-6 py-4">
@@ -197,14 +187,9 @@ export function ScreenSharePicker() {
           </div>
 
           <div className="ml-auto">
-            <button
-              type="button"
-              disabled={!selectedSource}
-              onClick={handleStart}
-              className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
-            >
+            <Button type="button" disabled={!selectedSource} onClick={handleStart}>
               {t('screenSharePicker.startSharing')}
-            </button>
+            </Button>
           </div>
           </div>
         </div>
