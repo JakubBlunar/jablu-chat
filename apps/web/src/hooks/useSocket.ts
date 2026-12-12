@@ -89,7 +89,7 @@ export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected
       // Only the selected histories are caught up now. Other cached channels
       // and DMs must be checked when opened, including after token refresh.
       markOpenHistoriesStale()
-      void useDmStore.getState().fetchConversations()
+      void useDmStore.getState().fetchConversations({ ifStale: true })
       void useDmCallStore.getState().sync()
       syncMessages()
 
@@ -123,13 +123,15 @@ export function useSocket(): { socket: ReturnType<typeof getSocket>; isConnected
       }
 
       // Catch up on anything that landed while this client was asleep or offline.
-      void useNotificationCenterStore.getState().fetchUnread()
+      void useNotificationCenterStore.getState().fetchUnread({ ifStale: true })
       void reconcileNotifications()
-      throttledReadStateSync()
+      throttledReadStateSync({ trailing: false })
     }
     const onDisconnect = () => {
       setIsConnected(false)
       markOpenHistoriesStale()
+      useDmStore.getState().markConversationsStale()
+      useNotificationCenterStore.getState().markUnreadStale()
       const wasInCall = !!useVoiceConnectionStore.getState().currentDmCallId
       if (wasInCall) useVoiceConnectionStore.getState().disconnect()
       useDmCallStore.getState().reset()

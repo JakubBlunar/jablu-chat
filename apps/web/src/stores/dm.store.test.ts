@@ -79,6 +79,24 @@ describe('dm.store', () => {
       expect(useDmStore.getState().isConversationsLoading).toBe(false)
     })
 
+    it('shares one request across a connect and a sidebar, then skips until the list is stale', async () => {
+      useDmStore.getState().markConversationsStale()
+      let finish: (value: never[]) => void = () => {}
+      mockApi.getDmConversations.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+      const sidebar = useDmStore.getState().fetchConversations({ ifStale: true })
+      const connect = useDmStore.getState().fetchConversations({ ifStale: true })
+      finish([])
+      await sidebar
+      await connect
+      expect(mockApi.getDmConversations).toHaveBeenCalledTimes(1)
+      await useDmStore.getState().fetchConversations({ ifStale: true })
+      expect(mockApi.getDmConversations).toHaveBeenCalledTimes(1)
+      useDmStore.getState().markConversationsStale()
+      mockApi.getDmConversations.mockResolvedValueOnce([])
+      await useDmStore.getState().fetchConversations({ ifStale: true })
+      expect(mockApi.getDmConversations).toHaveBeenCalledTimes(2)
+    })
+
     it('sets error on failure', async () => {
       mockApi.getDmConversations.mockRejectedValueOnce(new Error('fail'))
       await useDmStore.getState().fetchConversations()

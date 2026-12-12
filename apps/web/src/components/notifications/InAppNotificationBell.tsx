@@ -16,7 +16,7 @@ export function InAppNotificationBell({
   const fetchUnread = useNotificationCenterStore((s) => s.fetchUnread)
   const open = useInboxStore((s) => s.open)
   useEffect(() => {
-    void fetchUnread()
+    void fetchUnread({ ifStale: true })
   }, [fetchUnread])
   const buttonSize =
     size === 'navigation'

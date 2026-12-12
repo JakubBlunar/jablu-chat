@@ -12,6 +12,16 @@ const deferred = <T,>() => {
 }
 beforeEach(() => { useNotificationCenterStore.getState().reset(); jest.clearAllMocks() })
 
+it('fetches the unread count once for the bell and the socket connect', async () => {
+  jest.mocked(api.getInAppNotificationUnreadCount).mockResolvedValue({ count: 1 })
+  await useNotificationCenterStore.getState().fetchUnread({ ifStale: true })
+  await useNotificationCenterStore.getState().fetchUnread({ ifStale: true })
+  expect(api.getInAppNotificationUnreadCount).toHaveBeenCalledTimes(1)
+  useNotificationCenterStore.getState().markUnreadStale()
+  await useNotificationCenterStore.getState().fetchUnread({ ifStale: true })
+  expect(api.getInAppNotificationUnreadCount).toHaveBeenCalledTimes(2)
+})
+
 it('acknowledges only visible reaction versions and preserves the numeric badge', async () => {
   const older = { id: 'one', updatedAt: '2026-11-20T10:00:00.000Z', messageId: 'old', emoji: '👍', isCustom: false }
   const current = { ...older, id: 'two', messageId: 'current' }

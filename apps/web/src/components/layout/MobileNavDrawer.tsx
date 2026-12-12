@@ -120,7 +120,7 @@ export function MobileNavDrawer({
   )
 
   useEffect(() => {
-    if (viewMode === 'dm') fetchConversations()
+    if (viewMode === 'dm') fetchConversations({ ifStale: true })
   }, [viewMode, fetchConversations])
 
   const user = useAuthStore((s) => s.user)

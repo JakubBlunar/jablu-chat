@@ -26,7 +26,10 @@ export function createRefreshScheduler(refresh: () => void | Promise<void>, inte
     })
   }
   return {
-    request() {
+    request(options?: { trailing?: boolean }) {
+      const trailing = options?.trailing !== false
+      // A second signal for the same connect must not schedule another pass.
+      if (!trailing && (running || dirty || timer)) return
       dirty = true
       if (!timer) start()
     },

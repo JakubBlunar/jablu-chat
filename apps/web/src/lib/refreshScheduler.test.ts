@@ -35,6 +35,17 @@ it('rate-limits completed refreshes and cancels pending session work', async () 
   expect(refresh).toHaveBeenCalledTimes(2)
 })
 
+it('treats a second connect signal as the same refresh', async () => {
+  const refresh = jest.fn().mockResolvedValue(undefined)
+  const scheduler = createRefreshScheduler(refresh, 1500)
+  scheduler.request({ trailing: false })
+  scheduler.request({ trailing: false })
+  await tick()
+  await jest.advanceTimersByTimeAsync(3000)
+  expect(refresh).toHaveBeenCalledTimes(1)
+  scheduler.cancel()
+})
+
 it('does not start a queued refresh after session cancellation', async () => {
   const refresh = jest.fn()
   const scheduler = createRefreshScheduler(refresh, 1500)

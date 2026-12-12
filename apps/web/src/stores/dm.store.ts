@@ -22,7 +22,8 @@ type DmState = {
   loadedForConvId: string | null
   scrollToMessageId: string | null
   scrollRequestNonce: number
-  fetchConversations: () => Promise<void>
+  fetchConversations: (options?: { ifStale?: boolean }) => Promise<void>
+  markConversationsStale: () => void
   setCurrentConversation: (id: string | null) => void
   fetchMessages: (conversationId: string, cursor?: string, signal?: AbortSignal) => Promise<void>
   fetchMessagesAround: (conversationId: string, messageId: string, signal?: AbortSignal) => Promise<void>
@@ -46,6 +47,8 @@ type DmState = {
 
 let _dmFetchId = 0
 const revalidatingConversations = new Set<string>()
+let conversationsInFlight: Promise<void> | null = null
+let conversationsStale = true
 
 export const useDmStore = create<DmState>((set, _get) => ({
   conversations: [],
@@ -61,14 +64,29 @@ export const useDmStore = create<DmState>((set, _get) => ({
   scrollToMessageId: null,
   scrollRequestNonce: 0,
 
-  fetchConversations: async () => {
+  markConversationsStale: () => {
+    conversationsStale = true
+  },
+
+  fetchConversations: (options) => {
+    if (conversationsInFlight) return conversationsInFlight
+    if (options?.ifStale && !conversationsStale) return Promise.resolve()
     set({ isConversationsLoading: true, conversationsError: null })
-    try {
-      const list = await api.getDmConversations()
-      set({ conversations: list.sort(compareDmConversations), isConversationsLoading: false })
-    } catch {
-      set({ isConversationsLoading: false, conversationsError: 'Failed to load conversations' })
-    }
+    const task = (async () => {
+      try {
+        const list = await api.getDmConversations()
+        conversationsStale = false
+        set({ conversations: list.sort(compareDmConversations), isConversationsLoading: false })
+      } catch {
+        conversationsStale = true
+        set({ isConversationsLoading: false, conversationsError: 'Failed to load conversations' })
+      }
+    })()
+    conversationsInFlight = task
+    void task.finally(() => {
+      if (conversationsInFlight === task) conversationsInFlight = null
+    })
+    return task
   },
 
   setCurrentConversation: (id) => set({ currentConversationId: id }),

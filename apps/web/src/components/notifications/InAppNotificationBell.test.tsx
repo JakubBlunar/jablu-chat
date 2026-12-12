@@ -34,6 +34,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.spyOn(console, 'error').mockImplementation(() => {})
   useNotificationCenterStore.setState(useNotificationCenterStore.getInitialState(), true)
+  useNotificationCenterStore.getState().markUnreadStale()
   useInboxStore.getState().reset()
   jest.mocked(api.getInAppNotificationUnreadCount).mockResolvedValue({ count: 1 })
 })

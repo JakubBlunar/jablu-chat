@@ -120,6 +120,40 @@ describe('readState.store', () => {
       expect(useReadStateStore.getState().channels.get('ch-1')?.unreadCount).toBe(2)
     })
 
+    it('updates a boundary acknowledgement locally', async () => {
+      useReadStateStore.setState({
+        channels: new Map([['ch-1', { unreadCount: 4, mentionCount: 1, lastReadAt: '2025-01-01T00:00:00Z', firstUnreadMessageId: 'm-1' }]])
+      })
+      expect(await useReadStateStore.getState().ackChannel('ch-1', { throughMessageId: 'm-9' })).toBe(true)
+      expect(api.getReadStates).not.toHaveBeenCalled()
+      expect(useReadStateStore.getState().channels.get('ch-1')).toMatchObject({
+        unreadCount: 0,
+        mentionCount: 0,
+        firstUnreadMessageId: null
+      })
+    })
+
+    it('leaves a refresh that started during a boundary acknowledgement in place', async () => {
+      let finish: () => void = () => {}
+      jest.mocked(api.ackChannel).mockImplementationOnce(() => new Promise<{ ok: boolean }>((resolve) => {
+        finish = () => resolve({ ok: true })
+      }))
+      mockGetReadStates.mockResolvedValue({
+        channels: [{ channelId: 'ch-1', serverId: 's1', unreadCount: 2, mentionCount: 1, lastReadAt: '2025-01-02T00:00:00Z', firstUnreadMessageId: 'm-2' }],
+        dms: []
+      })
+      useReadStateStore.setState({
+        channels: new Map([['ch-1', { unreadCount: 4, mentionCount: 1, lastReadAt: '2025-01-01T00:00:00Z', firstUnreadMessageId: 'm-1' }]])
+      })
+      const pending = useReadStateStore.getState().ackChannel('ch-1', { throughMessageId: 'm-9' })
+      const refresh = useReadStateStore.getState().fetchAll()
+      finish()
+      await pending
+      await refresh
+      expect(api.getReadStates).toHaveBeenCalledTimes(1)
+      expect(useReadStateStore.getState().channels.get('ch-1')?.unreadCount).toBe(2)
+    })
+
     it('zeros out unread and mention counts', async () => {
       useReadStateStore.setState({
         channels: new Map([['ch-1', { unreadCount: 5, mentionCount: 2, lastReadAt: '2025-01-01T00:00:00Z', firstUnreadMessageId: 'm-1' }]])

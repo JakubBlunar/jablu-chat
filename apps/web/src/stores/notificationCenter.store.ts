@@ -18,7 +18,8 @@ type State = {
   retryAction: () => Promise<void>
   pendingIds: string[]
   markAllPending: boolean
-  fetchUnread: () => Promise<void>
+  fetchUnread: (options?: { ifStale?: boolean }) => Promise<void>
+  markUnreadStale: () => void
   fetchList: (opts?: { append?: boolean }) => Promise<void>
   markRead: (id: string) => Promise<void>
   markReactionsSeen: (reactions: ReactionActivity[]) => Promise<void>
@@ -34,6 +35,7 @@ let epoch = 0
 let unreadRequest = 0
 let unreadInFlight: Promise<void> | null = null
 let unreadDirty = false
+let unreadStale = true
 let listDirty = false
 const reactionRequests = new Map<string, string>()
 
@@ -73,9 +75,14 @@ export const useNotificationCenterStore = create<State>((set, get) => ({
   pendingIds: [],
   markAllPending: false,
 
-  fetchUnread: () => {
+  markUnreadStale: () => {
+    unreadStale = true
+  },
+
+  fetchUnread: (options) => {
+    if (options?.ifStale && !unreadStale && !unreadInFlight) return Promise.resolve()
     if (unreadInFlight) {
-      unreadDirty = true
+      if (!options?.ifStale) unreadDirty = true
       return unreadInFlight
     }
     const generation = epoch
@@ -87,6 +94,7 @@ export const useNotificationCenterStore = create<State>((set, get) => ({
         try {
           const { count, serverCounts = {}, reactions = [] } = await api.getInAppNotificationUnreadCount()
           if (generation !== epoch || request !== unreadRequest) return
+          unreadStale = false
           set((state) => ({
             unreadCount: count,
             serverCounts,
@@ -95,6 +103,7 @@ export const useNotificationCenterStore = create<State>((set, get) => ({
           }))
         } catch (error) {
           console.error('Failed to refresh notification count', error)
+          unreadStale = true
           if (generation === epoch && request === unreadRequest) set({ unreadError: true })
         }
       } while (generation === epoch && unreadDirty)
@@ -243,6 +252,7 @@ export const useNotificationCenterStore = create<State>((set, get) => ({
     unreadRequest++
     unreadInFlight = null
     unreadDirty = false
+    unreadStale = true
     listDirty = false
     reactionRequests.clear()
     set(useNotificationCenterStore.getInitialState())

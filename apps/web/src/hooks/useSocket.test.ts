@@ -44,6 +44,7 @@ const mockDm = {
   currentConversationId: 'dm',
   loadedForConvId: null as string | null,
   fetchConversations: jest.fn(async () => {}),
+  markConversationsStale: jest.fn(),
   fetchMessages: jest.fn(async () => {}),
   fetchNewerMessages: jest.fn(async () => {})
 }
@@ -77,7 +78,7 @@ jest.mock('@/stores/readState.store', () => ({
   useReadStateStore: { getState: () => ({ fetchAll: jest.fn() }) }
 }))
 jest.mock('@/stores/notificationCenter.store', () => ({
-  useNotificationCenterStore: { getState: () => ({ fetchUnread: jest.fn() }) }
+  useNotificationCenterStore: { getState: () => ({ fetchUnread: jest.fn(), markUnreadStale: jest.fn() }) }
 }))
 jest.mock('@/stores/voice-connection.store', () => ({
   useVoiceConnectionStore: { getState: () => ({}) }

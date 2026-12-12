@@ -137,6 +137,7 @@ export const useReadStateStore = create<ReadStateState>()((set, get) => ({
 
   ackChannel: async (channelId, boundary) => {
     const previous = get().channels.get(channelId)
+    const requestAtStart = readRequest
     try {
       if (boundary) await api.ackChannel(channelId, boundary)
       else await api.ackChannel(channelId)
@@ -144,10 +145,8 @@ export const useReadStateStore = create<ReadStateState>()((set, get) => ({
       console.error('Failed to mark channel as read', error)
       return false
     }
-    if (boundary) {
-      await get().fetchAll()
-      return true
-    }
+    // A refresh that started during the acknowledgement owns the document.
+    if (boundary && readRequest !== requestAtStart) return true
     if (get().channels.get(channelId) !== previous) return false
     if (previous?.unreadCount === 0 && previous.mentionCount === 0) {
       if (get().channelViewSnapshots.has(channelId)) get().clearChannelView(channelId)
@@ -185,6 +184,7 @@ export const useReadStateStore = create<ReadStateState>()((set, get) => ({
     }
     const operation = (async () => {
     const previous = get().dms.get(conversationId)
+    const requestAtStart = readRequest
     try {
       if (boundary) await api.ackDm(conversationId, boundary)
       else await api.ackDm(conversationId)
@@ -192,10 +192,7 @@ export const useReadStateStore = create<ReadStateState>()((set, get) => ({
       console.error('Failed to mark DM as read', error)
       return false
     }
-    if (boundary) {
-      await get().fetchAll()
-      return true
-    }
+    if (boundary && readRequest !== requestAtStart) return true
     if (get().dms.get(conversationId) !== previous) return false
     if (previous?.unreadCount === 0 && previous.mentionCount === 0) {
       if (get().dmViewSnapshots.has(conversationId)) get().clearDmView(conversationId)

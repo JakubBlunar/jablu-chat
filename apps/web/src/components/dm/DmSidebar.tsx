@@ -45,7 +45,7 @@ export function DmSidebar() {
   const dmReadStates = useReadStateStore((s) => s.dms)
   const pendingCount = useFriendStore((s) => s.pending.length)
   useEffect(() => {
-    fetchConversations()
+    fetchConversations({ ifStale: true })
   }, [fetchConversations])
 
   useEffect(() => {

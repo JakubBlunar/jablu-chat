@@ -79,7 +79,7 @@ export function createPresenceHandlers() {
 
   const onPresenceInit = (payload: { onlineUserIds: string[] }) => {
     useMemberStore.getState().initOnlineUsers(payload.onlineUserIds)
-    requestReadStateRefresh()
+    requestReadStateRefresh({ trailing: false })
     useNotifPrefStore.getState().fetchAll()
   }
 
