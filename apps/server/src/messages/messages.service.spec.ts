@@ -429,31 +429,80 @@ describe('MessagesService', () => {
   })
 
   describe('toggleReaction', () => {
+    const reactionChannel = { id: channelId, serverId, type: 'text', isArchived: false }
+
     beforeEach(() => mockChannelAndMembership())
 
-    it('adds a reaction when none exists', async () => {
-      prisma.message.findFirst.mockResolvedValue(makeMessage())
-      prisma.reaction.findUnique.mockResolvedValue(null)
-      prisma.reaction.create.mockResolvedValue({})
+    it('adds a reaction with one message read, one permission decision, and one write', async () => {
+      prisma.message.findFirst.mockResolvedValue(makeMessage({ channel: reactionChannel }))
+      prisma.$queryRaw.mockResolvedValue([{ removed: false }])
 
       const result = await service.toggleReaction('msg-1', userId, '👍')
       expect(result.action).toBe('added')
       expect(result.emoji).toBe('👍')
+      expect(prisma.message.findFirst).toHaveBeenCalledTimes(1)
+      expect(prisma.message.findUnique).not.toHaveBeenCalled()
+      expect(prisma.channel.findUnique).not.toHaveBeenCalled()
+      expect(roles.requireChannelPermission).toHaveBeenCalledTimes(1)
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1)
+      expect(prisma.reaction.findUnique).not.toHaveBeenCalled()
+      expect(prisma.reaction.create).not.toHaveBeenCalled()
     })
 
     it('removes a reaction when it already exists', async () => {
-      prisma.message.findFirst.mockResolvedValue(makeMessage())
-      prisma.reaction.findUnique.mockResolvedValue({ id: 'react-1' })
-      prisma.reaction.delete.mockResolvedValue({})
+      prisma.message.findFirst.mockResolvedValue(makeMessage({ channel: reactionChannel }))
+      prisma.$queryRaw.mockResolvedValue([{ removed: true }])
 
       const result = await service.toggleReaction('msg-1', userId, '👍')
       expect(result.action).toBe('removed')
+      expect(prisma.reaction.delete).not.toHaveBeenCalled()
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects an archived channel before the write', async () => {
+      prisma.message.findFirst.mockResolvedValue(makeMessage({
+        channel: { ...reactionChannel, isArchived: true }
+      }))
+      await expect(service.toggleReaction('msg-1', userId, '👍')).rejects.toThrow('This channel is archived')
+      expect(prisma.$queryRaw).not.toHaveBeenCalled()
+      expect(roles.requireChannelPermission).not.toHaveBeenCalled()
+    })
+
+    it('rejects a timeout before the write', async () => {
+      prisma.message.findFirst.mockResolvedValue(makeMessage({ channel: reactionChannel }))
+      prisma.serverMember.findUnique.mockResolvedValue({ mutedUntil: new Date(Date.now() + 60_000) })
+      await expect(service.toggleReaction('msg-1', userId, '👍')).rejects.toThrow(
+        'You do not have permission to interact in this channel'
+      )
+      expect(prisma.$queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('rejects a missing send permission before the write', async () => {
+      prisma.message.findFirst.mockResolvedValue(makeMessage({ channel: reactionChannel }))
+      roles.requireChannelPermission.mockRejectedValue(new ForbiddenException('Insufficient permissions'))
+      await expect(service.toggleReaction('msg-1', userId, '👍')).rejects.toThrow(
+        'You do not have permission to interact in this channel'
+      )
+      expect(prisma.$queryRaw).not.toHaveBeenCalled()
+    })
+
+    it('rejects a DM reaction from someone who is not a member', async () => {
+      prisma.message.findFirst.mockResolvedValue(makeMessage({
+        channelId: null,
+        channel: null,
+        directConversationId: 'dm-1'
+      }))
+      prisma.directConversationMember.findUnique.mockResolvedValue(null)
+      await expect(service.toggleReaction('msg-1', userId, '👍')).rejects.toThrow('Not a member of this conversation')
+      expect(roles.requireChannelPermission).not.toHaveBeenCalled()
+      expect(prisma.$queryRaw).not.toHaveBeenCalled()
     })
 
     it('throws NotFoundException on deleted message', async () => {
       prisma.message.findFirst.mockResolvedValue(null)
 
       await expect(service.toggleReaction('missing', userId, '👍')).rejects.toThrow(NotFoundException)
+      expect(prisma.$queryRaw).not.toHaveBeenCalled()
     })
   })
 

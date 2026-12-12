@@ -1168,14 +1168,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   @SubscribeMessage('reaction:toggle')
   async onReactionToggle(@ConnectedSocket() client: Socket, @MessageBody() body: WsReactionToggleDto) {
     const user = (client.data as { user: WsUser }).user
-    const msg = await this.prisma.message.findUnique({ where: { id: body.messageId }, select: { channelId: true } })
-    if (msg?.channelId) {
-      const archiveCheck = await this.assertNotArchived(msg.channelId)
-      if (archiveCheck.archived) return { ok: false, error: 'This channel is archived' }
-      const sendCheck = await this.assertCanSendInChannel(msg.channelId, user.id)
-      if (sendCheck.denied) return { ok: false, error: 'You do not have permission to interact in this channel' }
+    let result: Awaited<ReturnType<MessagesService['toggleReaction']>>
+    try {
+      result = await this.messages.toggleReaction(body.messageId, user.id, body.emoji, body.isCustom ?? false)
+    } catch (error) {
+      if (error instanceof HttpException && [400, 403, 404].includes(error.getStatus())) {
+        return { ok: false, error: error.message }
+      }
+      throw error
     }
-    const result = await this.messages.toggleReaction(body.messageId, user.id, body.emoji, body.isCustom ?? false)
     if (result.action === 'added') void deliverReactionNotifications(this, [body.messageId], user.id, body.emoji, result.isCustom)
     const event = result.action === 'added' ? 'reaction:add' : 'reaction:remove'
     const payload = {

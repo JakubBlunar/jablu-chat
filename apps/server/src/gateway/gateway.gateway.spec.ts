@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
 import { ChatGateway } from './gateway.gateway'
 import { Server } from 'socket.io'
@@ -265,6 +266,37 @@ describe('ChatGateway', () => {
       // channel lookup must be ONE findMany, not N findUnique calls
       expect(prisma.channel.findMany).toHaveBeenCalledTimes(1)
       expect(prisma.channel.findUnique).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('reaction toggle', () => {
+    it('uses the service decision and still emits an added reaction', async () => {
+      const emit = jest.fn()
+      gateway.server = { to: () => ({ emit }) } as never
+      deps.messages.toggleReaction = jest.fn().mockResolvedValue({
+        action: 'added',
+        channelId: 'ch-1',
+        directConversationId: null,
+        isCustom: false
+      })
+      const result = await gateway.onReactionToggle(
+        { data: { user: { id: 'user-1' } } } as never,
+        { messageId: 'msg-1', emoji: '👍' }
+      )
+      expect(deps.messages.toggleReaction).toHaveBeenCalledTimes(1)
+      expect(prisma.message.findUnique).not.toHaveBeenCalled()
+      expect(prisma.channel.findUnique).not.toHaveBeenCalled()
+      expect(result).toEqual({ ok: true, action: 'added' })
+      expect(emit).toHaveBeenCalledWith('reaction:add', expect.objectContaining({ messageId: 'msg-1', emoji: '👍' }))
+    })
+
+    it('returns the authorization error without emitting', async () => {
+      deps.messages.toggleReaction = jest.fn().mockRejectedValue(new ForbiddenException('This channel is archived'))
+      const result = await gateway.onReactionToggle(
+        { data: { user: { id: 'user-1' } } } as never,
+        { messageId: 'msg-1', emoji: '👍' }
+      )
+      expect(result).toEqual({ ok: false, error: 'This channel is archived' })
     })
   })
 })

@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import { ChannelType, Prisma } from '../prisma-client'
 import { Permission } from '@chat/shared'
 import { PrismaService } from '../prisma/prisma.service'
@@ -799,52 +800,81 @@ export class MessagesService {
 
   async toggleReaction(messageId: string, userId: string, emoji: string, isCustom = false) {
     const message = await this.prisma.message.findFirst({
-      where: { id: messageId, deleted: false }
+      where: { id: messageId, deleted: false },
+      select: {
+        channelId: true,
+        directConversationId: true,
+        channel: { select: { id: true, serverId: true, type: true, isArchived: true } }
+      }
     })
     if (!message) throw new NotFoundException('Message not found')
 
-    if (message.channelId) {
-      await this.requireMessageChannelMember(message.channelId, userId)
+    if (message.channel) {
+      await this.authorizeReaction(message.channel, userId)
     } else if (message.directConversationId) {
       const member = await this.prisma.directConversationMember.findUnique({
-        where: {
-          conversationId_userId: {
-            conversationId: message.directConversationId,
-            userId
-          }
-        }
+        where: { conversationId_userId: { conversationId: message.directConversationId, userId } },
+        select: { userId: true }
       })
       if (!member) throw new ForbiddenException('Not a member of this conversation')
+    } else {
+      throw new BadRequestException('Message has no conversation')
     }
 
-    const existing = await this.prisma.reaction.findUnique({
-      where: { messageId_userId_emoji: { messageId, userId, emoji } }
-    })
-
-    if (existing) {
-      await this.prisma.reaction.delete({ where: { id: existing.id } })
-      return {
-        action: 'removed' as const,
-        messageId,
-        emoji,
-        userId,
-        isCustom,
-        channelId: message.channelId,
-        directConversationId: message.directConversationId
-      }
-    }
-
-    await this.prisma.reaction.create({
-      data: { messageId, userId, emoji, isCustom }
-    })
+    const id = randomUUID()
+    const rows = await this.prisma.$queryRaw<Array<{ removed: boolean }>>`
+      WITH removed AS (
+        DELETE FROM reactions
+        WHERE message_id = ${messageId} AND user_id = ${userId} AND emoji = ${emoji}
+        RETURNING id
+      ),
+      inserted AS (
+        INSERT INTO reactions (id, message_id, user_id, emoji, is_custom)
+        SELECT ${id}, ${messageId}, ${userId}, ${emoji}, ${isCustom}
+        WHERE NOT EXISTS (SELECT 1 FROM removed)
+        RETURNING id
+      )
+      SELECT EXISTS (SELECT 1 FROM removed) AS removed
+    `
     return {
-      action: 'added' as const,
+      action: rows[0]?.removed ? 'removed' as const : 'added' as const,
       messageId,
       emoji,
       userId,
       isCustom,
       channelId: message.channelId,
       directConversationId: message.directConversationId
+    }
+  }
+
+  private async authorizeReaction(
+    channel: { id: string; serverId: string; type: string; isArchived: boolean },
+    userId: string
+  ) {
+    if (channel.type !== ChannelType.text && channel.type !== ChannelType.forum) {
+      throw new ForbiddenException('Messages are only available in text or forum channels')
+    }
+    if (channel.isArchived) throw new ForbiddenException('This channel is archived')
+    const member = await this.prisma.serverMember.findUnique({
+      where: { userId_serverId: { userId, serverId: channel.serverId } },
+      select: { mutedUntil: true }
+    })
+    if (!member) throw new ForbiddenException('You do not have permission to interact in this channel')
+    try {
+      await this.roles.requireChannelPermission(
+        channel.serverId,
+        channel.id,
+        userId,
+        Permission.VIEW_CHANNEL | Permission.SEND_MESSAGES
+      )
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw new ForbiddenException('You do not have permission to interact in this channel')
+      }
+      throw error
+    }
+    if (member.mutedUntil && member.mutedUntil > new Date()) {
+      throw new ForbiddenException('You do not have permission to interact in this channel')
     }
   }
 
