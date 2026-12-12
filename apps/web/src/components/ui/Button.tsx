@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
 import { cn } from '@/lib/cn'
+import { Spinner } from './Spinner'
 
 const base =
   'inline-flex items-center justify-center font-medium transition disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap'
@@ -13,6 +14,7 @@ const variants = {
     'bg-red-600 text-on-solid hover:bg-red-700',
   ghost:
     'text-gray-300 hover:bg-white/10 hover:text-white',
+  dangerQuiet: 'text-red-400 hover:bg-red-500/10 hover:text-red-300',
 } as const
 
 const sizes = {
@@ -42,7 +44,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     >
       {loading ? (
         <>
-          <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          <Spinner size="sm" tone="current" className="mr-2 shrink-0" />
           {children}
         </>
       ) : (

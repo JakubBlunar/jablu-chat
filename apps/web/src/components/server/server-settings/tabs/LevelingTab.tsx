@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert } from '@/components/ui'
+import { ToggleRow } from '@/components/settings/ToggleRow'
 import { api } from '@/lib/api'
 import { useServerStore } from '@/stores/server.store'
 import type { Server } from '@/stores/server.store'
@@ -42,18 +43,12 @@ export function LevelingTab({ server }: { server: Server }) {
       {error && <InlineAlert variant="error">{error}</InlineAlert>}
       {success && <InlineAlert variant="success">{t('leveling.saved')}</InlineAlert>}
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-white/10 bg-surface-darkest p-4">
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => setEnabled(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-white/20 bg-surface text-primary focus:ring-primary"
-        />
-        <div className="flex-1">
-          <div className="text-sm font-medium text-white">{t('leveling.enable')}</div>
-          <p className="mt-1 text-xs text-gray-400">{t('leveling.enableDescription')}</p>
-        </div>
-      </label>
+      <ToggleRow
+        label={t('leveling.enable')}
+        description={t('leveling.enableDescription')}
+        checked={enabled}
+        onChange={setEnabled}
+      />
 
       <div>
         <Button

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ModalFooter } from '@/components/ui/ModalFooter'
 import { ModalHeader } from '@/components/ui/ModalHeader'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Toggle } from '@/components/ui/Toggle'
 import { supportsBackgroundBlur } from '@/lib/backgroundBlur'
 import {
@@ -46,26 +47,25 @@ export function CameraSettingsModal({ mode, onConfirm, onClose }: Props) {
         <div className="space-y-5 px-6 py-5">
           <div>
             <h3 className="mb-2 text-xs font-semibold uppercase text-gray-400">{t('cameraSetup.resolution')}</h3>
-            <div className="flex gap-2">
-              {QUALITY_OPTIONS.map((q) => {
+            <SegmentedControl
+              label={t('cameraSetup.resolution')}
+              value={quality}
+              onChange={setQuality}
+              options={QUALITY_OPTIONS.map((q) => {
                 const preset = CAMERA_PRESETS[q]
-                return (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setQuality(q)}
-                    className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition ${
-                      quality === q ? 'bg-primary text-primary-text' : 'bg-surface-darkest text-gray-300 hover:bg-white/10'
-                    }`}
-                  >
-                    <span className="block">{q}</span>
-                    <span className="block text-[10px] opacity-60">
-                      {preset.width}x{preset.height}
-                    </span>
-                  </button>
-                )
+                return {
+                  value: q,
+                  label: (
+                    <>
+                      <span className="block">{q}</span>
+                      <span className="block text-[10px] opacity-60">
+                        {preset.width}x{preset.height}
+                      </span>
+                    </>
+                  )
+                }
               })}
-            </div>
+            />
           </div>
 
           <div>

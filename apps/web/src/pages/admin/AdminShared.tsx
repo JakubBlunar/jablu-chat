@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+
 export function ConfirmDeleteBtn({
   id,
   confirmId,
@@ -15,36 +18,24 @@ export function ConfirmDeleteBtn({
   onDelete: () => void
   label?: string
 }) {
-  if (confirmId === id) {
-    return (
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={deletingId === id}
-          className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
-        >
-          {deletingId === id ? 'Deleting…' : 'Confirm'}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md px-3 py-1.5 text-sm text-gray-400 hover:text-white"
-        >
-          Cancel
-        </button>
-      </div>
-    )
-  }
-
+  const open = confirmId === id
+  const busy = deletingId === id
   return (
-    <button
-      type="button"
-      onClick={onConfirm}
-      className="rounded-md px-3 py-1.5 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
-    >
-      {label}
-    </button>
+    <>
+      <Button type="button" variant="dangerQuiet" size="sm" onClick={onConfirm}>
+        {label}
+      </Button>
+      {open && (
+        <ConfirmDialog
+          title={label}
+          description="This cannot be undone."
+          confirmLabel={busy ? 'Deleting…' : 'Confirm'}
+          onConfirm={onDelete}
+          onCancel={onCancel}
+          busy={busy}
+        />
+      )}
+    </>
   )
 }
 

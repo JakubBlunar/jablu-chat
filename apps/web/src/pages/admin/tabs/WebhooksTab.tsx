@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AdminWebhook } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 import { fmtDate } from '../adminFormatters'
+import { InlineAlert } from '@/components/ui'
 import { ConfirmDeleteBtn, Empty } from '../AdminShared'
 
 export function WebhooksTab() {
@@ -39,7 +40,9 @@ export function WebhooksTab() {
   return (
     <div className="space-y-3">
       {error && (
-        <div className="rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30">{error}</div>
+        <InlineAlert variant="error" prominent role="alert">
+          {error}
+        </InlineAlert>
       )}
 
       {webhooks.length === 0 ? (

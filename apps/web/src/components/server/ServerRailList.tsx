@@ -14,7 +14,9 @@ import {
   useSensors,
   type DragEndEvent
 } from '@dnd-kit/core'
+import { Spinner } from '@/components/ui/Spinner'
 import { resolveMediaUrl } from '@/lib/api'
+import { serverInitial } from './serverInitial'
 import { applyLayoutDrop, moveServer } from '@/lib/serverLayout'
 import type { ContextMenuItem } from '@/components/ui/ContextMenu'
 import type { ServerBadge } from '@/lib/unread'
@@ -241,11 +243,11 @@ export function ServerRailList({
         {server.iconUrl ? (
           <img src={resolveMediaUrl(server.iconUrl)} alt="" className="h-full w-full object-cover" />
         ) : (
-          server.name.trim().charAt(0).toUpperCase() || '?'
+          serverInitial(server.name)
         )}
         {navigatingToServerId === serverId && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <Spinner size="md" />
           </div>
         )}
       </RailItem>
@@ -299,7 +301,7 @@ export function ServerRailList({
                           {server?.iconUrl ? (
                             <img src={resolveMediaUrl(server.iconUrl)} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            server?.name.charAt(0)
+                            serverInitial(server?.name)
                           )}
                         </span>
                       )
@@ -319,7 +321,7 @@ export function ServerRailList({
         <DragOverlay>
           {dragId ? (
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-sm font-semibold text-primary-text shadow-xl">
-              {dragId.startsWith('server:') ? byId.get(dragId.slice(7))?.name.charAt(0) : '+'}
+              {dragId.startsWith('server:') ? serverInitial(byId.get(dragId.slice(7))?.name) : '+'}
             </div>
           ) : null}
         </DragOverlay>

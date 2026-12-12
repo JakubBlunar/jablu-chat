@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CloseIcon } from '@/components/ui/CloseIcon'
+import { IconButton } from '@/components/ui/IconButton'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { MobileSettingsShell } from './MobileSettingsShell'
@@ -33,14 +35,6 @@ export function CameraIcon() {
     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M12 15.2a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z" />
       <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z" />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
     </svg>
   )
 }
@@ -222,14 +216,9 @@ export function SettingsModal({
         <div className="mx-auto w-full max-w-[660px] px-10 py-16">
           <div className="flex items-center justify-between">
             <h1 className="text-xl font-bold text-white">{currentLabel}</h1>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full p-2 text-gray-400 transition hover:bg-white/10 hover:text-white"
-              aria-label={t('closeSettings')}
-            >
+            <IconButton size="header" label={t('closeSettings')} onClick={onClose}>
               <CloseIcon />
-            </button>
+            </IconButton>
           </div>
 
           <div className="mt-6">{settingsContent}</div>

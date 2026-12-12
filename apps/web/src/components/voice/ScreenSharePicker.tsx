@@ -4,6 +4,7 @@ import SimpleBar from 'simplebar-react'
 import { Button } from '@/components/ui/Button'
 import { ModalHeader } from '@/components/ui/ModalHeader'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Toggle } from '@/components/ui/Toggle'
 import { isElectron } from '@/lib/electron'
 import { type ScreenShareOptions, publishScreenShare } from './screenShareUtils'
@@ -146,44 +147,33 @@ export function ScreenSharePicker() {
           <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-gray-400">{t('screenSharePicker.resolution')}</span>
-            <div className="flex gap-1">
-              {RESOLUTION_OPTIONS.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    setResolution(r)
-                    setScreenShareResolution(r)
-                  }}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    resolution === r ? 'bg-primary text-primary-text' : 'bg-surface-darkest text-gray-300 hover:bg-white/10'
-                  }`}
-                >
-                  {r === 'native' ? t('screenSharePicker.native') : r}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label={t('screenSharePicker.resolution')}
+              value={resolution}
+              onChange={(next) => {
+                setResolution(next)
+                setScreenShareResolution(next)
+              }}
+              options={RESOLUTION_OPTIONS.map((r) => ({
+                value: r,
+                label: r === 'native' ? t('screenSharePicker.native') : r
+              }))}
+            />
           </div>
 
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-gray-400">{t('screenSharePicker.fps')}</span>
-            <div className="flex gap-1">
-              {FPS_OPTIONS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => {
-                    setFps(f)
-                    setScreenShareFps(f)
-                  }}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                    fps === f ? 'bg-primary text-primary-text' : 'bg-surface-darkest text-gray-300 hover:bg-white/10'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              label={t('screenSharePicker.fps')}
+              value={fps}
+              onChange={(next) => {
+                setFps(next)
+                setScreenShareFps(next)
+              }}
+              options={FPS_OPTIONS.map((f) => ({ value: f, label: String(f) }))}
+            />
           </div>
 
           <div className="ml-auto">

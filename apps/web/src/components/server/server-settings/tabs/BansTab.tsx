@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Input, InlineAlert } from '@/components/ui'
+import { Button, Input, InlineAlert, Spinner } from '@/components/ui'
 import { ListPagination, useListPage } from '../ListControls'
 import { UserAvatar } from '@/components/UserAvatar'
 import { api } from '@/lib/api'
@@ -60,7 +60,7 @@ export function BansTab({ server }: { server: Server }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-primary" />
+        <Spinner size="md" />
       </div>
     )
   }

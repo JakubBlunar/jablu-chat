@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ProgressBar, Spinner } from '@/components/ui'
+import { InlineAlert, ProgressBar, Spinner } from '@/components/ui'
 import type { StatsData } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 
@@ -78,12 +78,12 @@ export function StatsTab() {
 
   if (error) {
     return (
-      <div className="rounded-md bg-red-900/30 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/30">
+      <InlineAlert variant="error" prominent role="alert">
         {error}
         <button type="button" onClick={() => void fetchStats()} className="ml-2 underline hover:text-white">
           Retry
         </button>
-      </div>
+      </InlineAlert>
     )
   }
 

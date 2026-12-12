@@ -8,10 +8,10 @@ const variants = {
 } as const
 
 const prominentVariants = {
-  error: 'border-red-500/30 bg-red-500/10 text-red-200',
-  warning: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-100',
-  success: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100',
-  info: 'border-blue-500/30 bg-blue-500/10 text-blue-100'
+  error: 'bg-red-900/30 text-red-300 ring-1 ring-red-500/30',
+  warning: 'border border-yellow-500/30 bg-yellow-500/10 text-yellow-100',
+  success: 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-100',
+  info: 'border border-blue-500/30 bg-blue-500/10 text-blue-100'
 } as const
 
 export type InlineAlertProps = {
@@ -26,7 +26,7 @@ export function InlineAlert({ variant, children, className, prominent, ...rest }
     <div
       className={cn(
         'rounded-md px-3 py-2',
-        prominent ? cn('border text-sm', prominentVariants[variant]) : cn('text-xs', variants[variant]),
+        prominent ? cn('text-sm', prominentVariants[variant]) : cn('text-xs', variants[variant]),
         className
       )}
       {...rest}

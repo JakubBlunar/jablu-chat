@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
-import { Button, ColorDot } from '@/components/ui'
+import { Button, ColorDot, InlineAlert, Spinner } from '@/components/ui'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useMemberStore } from '@/stores/member.store'
@@ -75,14 +75,14 @@ export function RolePickerModal({ onClose }: { onClose: () => void }) {
       <p className="mb-4 text-sm text-gray-400">{t('rolePicker.description')}</p>
 
       {error && (
-        <div className="mb-3 rounded-md bg-red-900/30 px-3 py-2 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-3">
           {error}
-        </div>
+        </InlineAlert>
       )}
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-primary" />
+          <Spinner size="md" />
         </div>
       ) : availableRoles.length === 0 ? (
         <p className="py-6 text-center text-sm text-gray-500">

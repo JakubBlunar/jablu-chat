@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Spinner, Input, Textarea, InlineAlert } from '@/components/ui'
+import { ToggleRow } from '@/components/settings/ToggleRow'
 import { ListPagination, useListPage } from '../ListControls'
 import { api, type OnboardingConfig } from '@/lib/api'
 import type { Server } from '@/stores/server.store'
@@ -83,16 +84,7 @@ export function OnboardingTab({ server }: { server: Server }) {
         <p className="mt-0.5 text-xs text-gray-400">{t('onboarding.description')}</p>
       </div>
 
-      <label className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-4">
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={saving}
-          onChange={(e) => setEnabled(e.target.checked)}
-          className="h-4 w-4 rounded border-gray-600 bg-surface-dark text-primary accent-primary"
-        />
-        <span className="text-sm text-gray-200">{t('onboarding.enable')}</span>
-      </label>
+      <ToggleRow label={t('onboarding.enable')} checked={enabled} disabled={saving} onChange={setEnabled} />
 
       {enabled && (
         <>

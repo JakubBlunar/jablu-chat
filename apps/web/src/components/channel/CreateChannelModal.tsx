@@ -1,4 +1,4 @@
-import { Label, ModalFooter, TagChip } from '@/components/ui'
+import { Button, Label, ModalFooter, TagChip } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { ChannelDetailsFields } from './ChannelDetailsFields'
 import { ForumSettingsFields } from './ForumSettingsFields'
@@ -87,8 +87,9 @@ export function CreateChannelModal({ open, onClose, defaultCategoryId }: CreateC
                 className="h-9 w-11 rounded border-0 bg-surface p-1 ring-1 ring-white/10"
                 aria-label={tChannels('forum.newTagColor')}
               />
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   const name = draftTagName.trim()
                   if (!name) return
@@ -97,10 +98,9 @@ export function CreateChannelModal({ open, onClose, defaultCategoryId }: CreateC
                   setDraftTagName('')
                 }}
                 disabled={!draftTagName.trim()}
-                className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover disabled:opacity-50"
               >
                 {tCommon('add')}
-              </button>
+              </Button>
             </div>
             {draftTags.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { Spinner } from '@/components/ui/Spinner'
 import { api, type ActiveSession } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth.store'
 
@@ -86,7 +87,7 @@ export function ActiveSessionsSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-primary" />
+        <Spinner size="md" />
       </div>
     )
   }

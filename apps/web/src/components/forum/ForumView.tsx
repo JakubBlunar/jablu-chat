@@ -1,4 +1,5 @@
 import type { Channel, ForumPost } from '@chat/shared'
+import { Button, Spinner } from '@/components/ui'
 import { TagChip } from '@/components/ui/TagChip'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -220,16 +221,12 @@ export function ForumView({ channelId, onOpenNav }: { channelId: string; onOpenN
                   className="w-full rounded-md border-0 bg-surface-darkest py-2 pl-9 pr-3 text-sm text-white outline-none ring-1 ring-white/10 transition placeholder:text-gray-600 focus:ring-2 focus:ring-primary"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(true)}
-                className="flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <Button type="button" size="sm" className="shrink-0 gap-1.5" onClick={() => setCreateOpen(true)}>
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6v-2z" />
                 </svg>
                 {tForum('create.newPost')}
-              </button>
+              </Button>
             </div>
 
             {/* Sort & Tag Filter */}
@@ -380,7 +377,7 @@ export function ForumView({ channelId, onOpenNav }: { channelId: string; onOpenN
             {/* Post list */}
             {isLoading && posts.length === 0 ? (
               <div className="mt-8 flex flex-col items-center gap-2">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-600 border-t-primary" />
+                <Spinner size="md" />
                 <p className="text-sm text-gray-500">{tForum('list.loading')}</p>
               </div>
             ) : listError && !posts.length ? null : !posts.length && (searchQuery || activeTagIds.length > 0) ? (

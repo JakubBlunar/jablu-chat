@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
 import { inputFieldClassNames } from '@/components/ui/Input'
 import { StatusPickerCore } from '@/components/user/StatusPickerCore'
 import { cn } from '@/lib/cn'
@@ -50,23 +51,24 @@ export function StatusSection() {
             placeholder={t('status.customStatusPlaceholder')}
             className={cn(inputFieldClassNames, 'min-w-0 flex-1')}
           />
-          <button
+          <Button
             type="button"
+            size="sm"
             disabled={savingCustom || customText.trim() === (user?.customStatus ?? '')}
             onClick={() => void handleCustomStatusSave()}
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover disabled:opacity-50"
           >
             {savingCustom ? t('status.saving') : t('status.save')}
-          </button>
+          </Button>
           {user?.customStatus && (
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="dangerQuiet"
               disabled={savingCustom}
               onClick={() => void handleCustomStatusClear()}
-              className="rounded-md px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
             >
               {t('status.clear')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

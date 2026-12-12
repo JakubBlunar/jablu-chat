@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StorageAudit, StorageStats } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 import { fmtBytes, fmtDate } from '../adminFormatters'
-import { Button, Spinner } from '@/components/ui'
+import { Button, InlineAlert, Spinner } from '@/components/ui'
 
 type PlanItem = {
   id: string
@@ -205,9 +205,9 @@ export function StorageTab() {
   return (
     <>
       {error && (
-        <div className="mb-4 rounded-md bg-red-900/30 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-4">
           {error}
-        </div>
+        </InlineAlert>
       )}
 
       {stats && (

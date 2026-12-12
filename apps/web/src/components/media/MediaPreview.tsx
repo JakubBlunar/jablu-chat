@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Spinner } from '@/components/ui/Spinner'
 import { useTranslation } from 'react-i18next'
 
 export function MediaPreview({
@@ -89,7 +90,7 @@ export function MediaPreview({
       )}
       {!current && (
         <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
+          <Spinner size="md" />
         </div>
       )}
       {controls && !current?.error && (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
+import { Spinner } from '@/components/ui/Spinner'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api, type GifResult } from '@/lib/api'
 import { useIsMobile } from '@/hooks/useMobile'
@@ -213,7 +214,7 @@ function GifPickerContent({
         )}
         {loading && (
           <div className="flex justify-center py-4">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-500 border-t-white" />
+            <Spinner size="md" />
           </div>
         )}
       </div>

@@ -4,7 +4,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { ChannelAccessEditor } from './ChannelAccessEditor'
 import { ChannelSettingsTabs } from './ChannelSettingsTabs'
 import { useChannelAccess } from './hooks/useChannelAccess'
-import { ModalFooter } from '@/components/ui'
+import { Button, ModalFooter } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { Toggle } from '@/components/ui/Toggle'
 import type { Channel } from '@chat/shared'
@@ -166,14 +166,14 @@ export function EditChannelModal({ channel, onClose }: { channel: Channel; onClo
                     className="h-9 w-11 rounded border-0 bg-surface p-1 ring-1 ring-white/10"
                     aria-label={tChannels('forum.newTagColor')}
                   />
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     onClick={() => void handleCreateTag()}
                     disabled={newTagSaving || !newTagName.trim()}
-                    className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-text transition hover:bg-primary-hover disabled:opacity-50"
                   >
                     {newTagSaving ? tChannels('forum.addingTag') : tCommon('add')}
-                  </button>
+                  </Button>
                 </div>
 
                 {tagsLoading ? (

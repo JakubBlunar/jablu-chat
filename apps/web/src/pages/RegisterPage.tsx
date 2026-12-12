@@ -3,7 +3,7 @@ import { registerSchema } from '@chat/shared'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Input } from '@/components/ui'
+import { Button, Input, Spinner } from '@/components/ui'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { api, ApiError } from '../lib/api'
 import { useAuthStore } from '../stores/auth.store'
@@ -84,7 +84,7 @@ export function RegisterPage() {
   if (isAuthLoading) {
     return (
       <div className="flex min-h-full items-center justify-center bg-auth-bg">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden />
+        <Spinner size="xl" />
         <span className="sr-only">{t('checkingSession')}</span>
       </div>
     )

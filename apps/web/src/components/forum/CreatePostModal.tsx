@@ -2,7 +2,7 @@ import { Textarea } from '@/components/ui/Textarea'
 import type { ForumTag } from '@chat/shared'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input, Label, ModalFooter, TagChip } from '@/components/ui'
+import { Input, Label, ModalFooter, Spinner, TagChip } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
 import { useForumStore } from '@/stores/forum.store'
@@ -210,7 +210,7 @@ export function CreatePostModal({
                 )}
                 {f.uploading && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-md bg-black/50">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-500 border-t-white" />
+                    <Spinner size="sm" />
                   </div>
                 )}
                 {f.error && (

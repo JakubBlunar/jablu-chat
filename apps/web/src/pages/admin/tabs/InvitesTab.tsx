@@ -4,7 +4,7 @@ import type { AdminInvite, AdminServer } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 import { fmtDate } from '../adminFormatters'
 import { ConfirmDeleteBtn, Empty } from '../AdminShared'
-import { Button, Input } from '@/components/ui'
+import { Button, InlineAlert, Input } from '@/components/ui'
 
 export function InvitesTab({
   invites,
@@ -87,9 +87,9 @@ export function InvitesTab({
       </div>
 
       {deleteError && (
-        <div className="mb-3 rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-3">
           {deleteError}
-        </div>
+        </InlineAlert>
       )}
 
       <div className="flex justify-end">

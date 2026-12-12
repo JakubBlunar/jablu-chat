@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ModalFooter } from '@/components/ui/ModalFooter'
 import { ModalHeader } from '@/components/ui/ModalHeader'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Toggle } from '@/components/ui/Toggle'
 import { isElectron } from '@/lib/electron'
 import { useSettingsStore } from '@/stores/settings.store'
@@ -60,40 +61,25 @@ export function ScreenShareDialog({
       <div className="space-y-5 px-6 py-5">
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase text-gray-400">{t('screenShareSetup.resolution')}</h3>
-          <div className="flex gap-2">
-            {RESOLUTION_OPTIONS.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setResolution(r)}
-                className={`flex-1 rounded-md px-3 py-2 text-sm font-medium capitalize transition ${
-                  resolution === r
-                    ? 'bg-primary text-primary-text'
-                    : 'bg-surface-darkest text-gray-300 hover:bg-white/10'
-                }`}
-              >
-                {r === 'native' ? t('screenSharePicker.native') : r}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label={t('screenShareSetup.resolution')}
+            value={resolution}
+            onChange={setResolution}
+            options={RESOLUTION_OPTIONS.map((r) => ({
+              value: r,
+              label: r === 'native' ? t('screenSharePicker.native') : r
+            }))}
+          />
         </div>
 
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase text-gray-400">{t('screenShareSetup.frameRate')}</h3>
-          <div className="flex gap-2">
-            {FPS_OPTIONS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFps(f)}
-                className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition ${
-                  fps === f ? 'bg-primary text-primary-text' : 'bg-surface-darkest text-gray-300 hover:bg-white/10'
-                }`}
-              >
-                {f} {t('screenShareSetup.fpsUnit')}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label={t('screenShareSetup.frameRate')}
+            value={fps}
+            onChange={setFps}
+            options={FPS_OPTIONS.map((f) => ({ value: f, label: `${f} ${t('screenShareSetup.fpsUnit')}` }))}
+          />
         </div>
 
         {supportsAudio && (

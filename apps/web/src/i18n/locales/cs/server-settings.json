@@ -1,7 +1,7 @@
 {
   "tabs": {
     "overview": "Přehled",
-    "welcome": "Uvítání",
+    "welcome": "Uvítací zpráva",
     "afk": "AFK kanál",
     "roles": "Role",
     "members": "Členové",
@@ -12,7 +12,7 @@
     "automod": "Automatická moderace",
     "audit": "Záznam aktivit",
     "insights": "Statistiky",
-    "onboarding": "Uvítání nových členů",
+    "onboarding": "Průvodce",
     "leveling": "Úrovně",
     "danger": "Nebezpečná zóna"
   },

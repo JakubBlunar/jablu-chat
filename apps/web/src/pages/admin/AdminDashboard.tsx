@@ -11,6 +11,7 @@ import { InvitesTab } from './tabs/InvitesTab'
 import { StorageTab } from './tabs/StorageTab'
 import { PushTab } from './tabs/PushTab'
 import { DeletedMessagesTab } from './tabs/DeletedMessagesTab'
+import { InlineAlert } from '@/components/ui'
 
 export function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('servers')
@@ -121,12 +122,12 @@ export function AdminDashboard() {
           ) : (
             <div className="mx-auto max-w-5xl">
               {error && (
-                <div className="mb-4 rounded-md bg-red-900/30 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/30">
+                <InlineAlert variant="error" prominent role="alert" className="mb-4">
                   {error}
                   <button type="button" onClick={() => void fetchAll()} className="ml-2 underline hover:text-white">
                     Retry
                   </button>
-                </div>
+                </InlineAlert>
               )}
               {tab === 'servers' && <ServersTab servers={servers} setServers={setServers} users={users} />}
               {tab === 'users' && <UsersTab users={users} setUsers={setUsers} />}

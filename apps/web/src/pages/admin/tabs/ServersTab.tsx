@@ -22,7 +22,7 @@ import type { AdminServer, AdminUser, AdminRole, ServerMemberRow } from '../admi
 import { adminFetch } from '../adminApi'
 import { fmtDate } from '../adminFormatters'
 import { ConfirmDeleteBtn, Empty } from '../AdminShared'
-import { Button, ColorDot, Input } from '@/components/ui'
+import { Button, ColorDot, InlineAlert, Input } from '@/components/ui'
 
 export function ServersTab({
   servers,
@@ -84,9 +84,9 @@ export function ServersTab({
   return (
     <>
       {deleteError && (
-        <div className="mb-3 rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-3">
           {deleteError}
-        </div>
+        </InlineAlert>
       )}
       <div className="flex justify-end">
         <Button type="button" variant="primary" onClick={() => setShowCreate(!showCreate)}>
@@ -330,9 +330,9 @@ function ServerMembersPanel({
   return (
     <div className="border-t border-white/5 px-4 pb-4 pt-3">
       {error && (
-        <div className="mb-3 rounded-md bg-red-900/30 px-3 py-2 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-3">
           {error}
-        </div>
+        </InlineAlert>
       )}
 
       <div className="mb-3 flex items-center gap-2">
@@ -583,9 +583,9 @@ function ServerRolesPanel({ server }: { server: AdminServer }) {
   return (
     <div className="border-t border-white/5 px-4 pb-4 pt-3">
       {error && (
-        <div className="mb-3 rounded-md bg-red-900/30 px-3 py-2 text-sm text-red-300 ring-1 ring-red-500/30">
+        <InlineAlert variant="error" prominent role="alert" className="mb-3">
           {error}
-        </div>
+        </InlineAlert>
       )}
 
       <div className="flex gap-4">

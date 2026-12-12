@@ -1,7 +1,7 @@
 {
   "tabs": {
     "overview": "Overview",
-    "welcome": "Welcome",
+    "welcome": "Welcome message",
     "afk": "AFK Channel",
     "roles": "Roles",
     "members": "Members",
@@ -12,7 +12,7 @@
     "automod": "Auto-Mod",
     "audit": "Audit Log",
     "insights": "Insights",
-    "onboarding": "Onboarding",
+    "onboarding": "Join wizard",
     "leveling": "Leveling",
     "danger": "Danger Zone"
   },

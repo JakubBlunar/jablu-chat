@@ -3,7 +3,7 @@ import type { AdminMessage } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 import { fmtDateTime } from '../adminFormatters'
 import { Empty } from '../AdminShared'
-import { Button } from '@/components/ui'
+import { Button, InlineAlert } from '@/components/ui'
 
 export function ModerationTab() {
   const [messages, setMessages] = useState<AdminMessage[]>([])
@@ -85,7 +85,9 @@ export function ModerationTab() {
       </form>
 
       {error && (
-        <div className="rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30">{error}</div>
+        <InlineAlert variant="error" prominent role="alert">
+          {error}
+        </InlineAlert>
       )}
 
       {!searched ? (

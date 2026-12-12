@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AdminServer, AuditLogEntry } from '../adminTypes'
 import { adminFetch } from '../adminApi'
 import { fmtDateTime } from '../adminFormatters'
+import { InlineAlert } from '@/components/ui'
 import { Empty } from '../AdminShared'
 
 export function AuditLogTab({ servers }: { servers: AdminServer[] }) {
@@ -78,7 +79,9 @@ export function AuditLogTab({ servers }: { servers: AdminServer[] }) {
       </div>
 
       {error && (
-        <div className="rounded-md bg-red-900/30 px-4 py-2 text-sm text-red-300 ring-1 ring-red-500/30">{error}</div>
+        <InlineAlert variant="error" prominent role="alert">
+          {error}
+        </InlineAlert>
       )}
 
       {loading ? (
