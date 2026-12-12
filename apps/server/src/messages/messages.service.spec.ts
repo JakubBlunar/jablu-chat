@@ -185,6 +185,42 @@ describe('MessagesService', () => {
       expect(result.content).toBe('Hello world')
     })
 
+    it('does not load reactions, polls, or thread replies for a new plain message', async () => {
+      const create = jest.fn().mockResolvedValue(makeMessage())
+      prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          attachment: { findMany: jest.fn() },
+          message: { create }
+        })
+      )
+      await service.createMessage(channelId, userId, 'Hello world')
+      const include = create.mock.calls[0][0].include
+      expect(include).toEqual({
+        author: { select: { id: true, username: true, displayName: true, avatarUrl: true, isBot: true } },
+        channel: { select: { serverId: true } }
+      })
+    })
+
+    it('loads the reply target when the message is a reply', async () => {
+      prisma.message.findFirst.mockResolvedValue({ id: 'parent', channelId })
+      const create = jest.fn().mockResolvedValue(makeMessage({ replyToId: 'parent' }))
+      prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          attachment: { findMany: jest.fn() },
+          message: { create }
+        })
+      )
+      await service.createMessage(channelId, userId, 'Hello world', 'parent')
+      expect(create.mock.calls[0][0].include.replyTo).toEqual({
+        select: {
+          id: true,
+          content: true,
+          author: { select: { id: true, username: true, displayName: true, avatarUrl: true, isBot: true } }
+        }
+      })
+      expect(create.mock.calls[0][0].include).not.toHaveProperty('reactions')
+    })
+
     it('throws BadRequestException for empty content with no attachments', async () => {
       await expect(service.createMessage(channelId, userId, '   ')).rejects.toThrow(BadRequestException)
     })

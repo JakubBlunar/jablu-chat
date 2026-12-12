@@ -40,6 +40,31 @@ describe('AutoModService', () => {
       expect(result).toEqual({ allowed: true })
     })
 
+    it('reads enabled rules once and skips the table until a rule is saved', async () => {
+      prisma.autoModRule.findMany.mockResolvedValue([])
+      await service.checkMessage('server1', 'user1', 'hello')
+      await service.checkMessage('server1', 'user1', 'again')
+      expect(prisma.autoModRule.findMany).toHaveBeenCalledTimes(1)
+
+      roles.requirePermission.mockResolvedValue(undefined)
+      prisma.autoModRule.upsert.mockResolvedValue({
+        id: 'rule1',
+        type: 'word_filter',
+        enabled: true,
+        config: { words: ['badword'], action: 'block' }
+      })
+      await service.upsertRule('server1', 'user1', 'word_filter' as never, true, {
+        words: ['badword'],
+        action: 'block'
+      })
+      prisma.autoModRule.findMany.mockResolvedValue([
+        { id: 'rule1', type: 'word_filter', enabled: true, config: { words: ['badword'], action: 'block' } }
+      ])
+      const blocked = await service.checkMessage('server1', 'user1', 'this has badword in it')
+      expect(prisma.autoModRule.findMany).toHaveBeenCalledTimes(2)
+      expect(blocked).toEqual({ allowed: false, reason: 'Message contains a blocked word' })
+    })
+
     it('blocks a message matching a word_filter with block action', async () => {
       prisma.autoModRule.findMany.mockResolvedValue([
         {

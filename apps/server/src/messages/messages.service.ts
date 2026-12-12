@@ -4,7 +4,7 @@ import { Permission } from '@chat/shared'
 import { PrismaService } from '../prisma/prisma.service'
 import { RolesService } from '../roles/roles.service'
 import { XpService } from '../xp/xp.service'
-import { messageInclude, mapMessageToWire, type MessageWithRelations } from './message-wire'
+import { authorSelect, messageInclude, mapMessageToWire, type MessageWithRelations } from './message-wire'
 import { historyInclude, mapHistory } from './history-wire'
 import { EmbedDto } from './dto/embed.dto'
 import { findMessageReplay } from './message-replay'
@@ -349,13 +349,24 @@ export class MessagesService {
 
     const forwardSnapshot = hasForward ? await this.buildForwardSnapshot(forwardFromMessageId!, userId) : null
 
-    const createWithChannelInclude = {
-      ...messageInclude,
-      channel: { select: { serverId: true } }
+    const createInclude = {
+      author: { select: authorSelect },
+      channel: { select: { serverId: true } },
+      ...(hasAttachments ? { attachments: true } : {}),
+      ...(replyToId
+        ? {
+            replyTo: {
+              select: {
+                id: true,
+                content: true,
+                author: { select: authorSelect }
+              }
+            }
+          }
+        : {})
     } satisfies Prisma.MessageInclude
-    type MessageCreatedWithChannel = Prisma.MessageGetPayload<{ include: typeof createWithChannelInclude }>
 
-    let created: MessageCreatedWithChannel
+    let created: Prisma.MessageGetPayload<{ include: typeof createInclude }>
     try {
       created = await this.prisma.$transaction(async (tx) => {
         if (hasAttachments) {
@@ -384,7 +395,7 @@ export class MessagesService {
             embeds: hasEmbeds ? (embeds as unknown as Prisma.InputJsonValue) : undefined,
             ...(forwardSnapshot ?? {})
           },
-          include: createWithChannelInclude
+          include: createInclude
         })
       })
     } catch (error) {
@@ -410,7 +421,20 @@ export class MessagesService {
     }
 
     const { channel, ...rest } = created
-    const wire = this.mapToWire(rest as any, userId)
+    const wire = this.mapToWire(
+      {
+        reactions: [],
+        linkPreviews: [],
+        poll: null,
+        webhook: null,
+        attachments: [],
+        replyTo: null,
+        _count: { threadMessages: 0 },
+        threadMessages: [],
+        ...rest
+      } as MessageWithRelations,
+      userId
+    )
 
     let threadUpdate: { parentId: string; threadCount: number } | undefined
     if (threadParentId) {

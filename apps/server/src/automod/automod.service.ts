@@ -24,9 +24,12 @@ interface SpamDetectionConfig {
 
 type AutoModConfig = WordFilterConfig | LinkFilterConfig | SpamDetectionConfig
 
+type CachedRule = { type: string; enabled: boolean; config: unknown }
+
 @Injectable()
 export class AutoModService {
   private readonly logger = new Logger(AutoModService.name)
+  private readonly enabledRules = new Map<string, CachedRule[]>()
 
   constructor(
     private readonly prisma: PrismaService,
@@ -41,9 +44,7 @@ export class AutoModService {
     content: string,
     context: { channelId?: string; messageId?: string } = {}
   ): Promise<{ allowed: boolean; reason?: string }> {
-    const rules = await this.prisma.autoModRule.findMany({
-      where: { serverId, enabled: true }
-    })
+    const rules = await this.enabledRulesFor(serverId)
 
     for (const rule of rules) {
       const config = rule.config as Record<string, unknown>
@@ -198,8 +199,19 @@ export class AutoModService {
       create: { serverId, type, enabled, config: config as object },
       update: { enabled, config: config as object }
     })
+    this.enabledRules.delete(serverId)
 
     return { id: rule.id, type: rule.type, enabled: rule.enabled, config: rule.config }
+  }
+
+  private async enabledRulesFor(serverId: string): Promise<CachedRule[]> {
+    const cached = this.enabledRules.get(serverId)
+    if (cached) return cached
+    const rules = await this.prisma.autoModRule.findMany({
+      where: { serverId, enabled: true }
+    })
+    this.enabledRules.set(serverId, rules)
+    return rules
   }
 
   private defaultConfig(type: AutoModType): object {
