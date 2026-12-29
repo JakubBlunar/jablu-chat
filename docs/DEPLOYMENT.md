@@ -485,7 +485,12 @@ curl -s http://localhost/api/health
 
 ### "502 Bad Gateway" from Nginx
 
-The API container isn't ready yet. Check:
+During deploys and restarts, browsers should get the Jablu maintenance page
+(`docker/nginx/maintenance.html`) with HTTP 502/503, and `/api/*` should return
+JSON `{"statusCode":503,"message":"Service unavailable"}`. Traefik serves those
+responses from the `maintenance` container when Nginx or the API health check is down.
+
+If you still see a bare Bad Gateway, the API container may not be ready yet. Check:
 
 ```bash
 docker compose logs api

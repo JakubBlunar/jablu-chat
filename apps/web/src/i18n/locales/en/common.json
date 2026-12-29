@@ -69,5 +69,9 @@
   "serverIncompatible": "This app is not compatible with the configured server.",
   "unknown": "Unknown",
   "image": "Image",
-  "youtubeVideo": "YouTube video"
+  "youtubeVideo": "YouTube video",
+  "error": "Error",
+  "requestFailed": "Request failed. Please try again.",
+  "serverUnavailableTitle": "Jablu is unavailable",
+  "serverUnavailableBody": "The server is updating or temporarily unreachable. Please wait a moment and try again."
 }

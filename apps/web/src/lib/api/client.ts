@@ -41,7 +41,7 @@ import type {
 } from '@chat/shared'
 
 import { readPersistedAuth, writePersistedAuth } from './auth-storage'
-import { ApiError } from './errors'
+import { ApiError, fallbackApiErrorMessage, looksLikeMarkup } from './errors'
 import type {
   ActiveSession,
   AuditLogEntry,
@@ -156,7 +156,7 @@ export class ApiClient {
 
     if (!res.ok) {
       let errBody: unknown
-      let message = res.statusText || 'Request failed'
+      let message = fallbackApiErrorMessage(res.status, res.statusText)
       if (isJson) {
         try {
           errBody = await res.json()
@@ -171,11 +171,14 @@ export class ApiClient {
       } else {
         try {
           const text = await res.text()
-          if (text) message = text
+          // Gateway pages and proxy errors are HTML. Never surface that markup
+          // as the error message — the app toasts it as a notification body.
+          if (text && !looksLikeMarkup(text) && text.length <= 280) message = text
         } catch {
           /* ignore */
         }
       }
+      if (looksLikeMarkup(message)) message = fallbackApiErrorMessage(res.status, res.statusText)
       const apiError = new ApiError(message, res.status, errBody)
       if (reportErrors && res.status !== 401) this.onApiError?.(apiError)
       throw apiError

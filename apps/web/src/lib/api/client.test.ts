@@ -173,6 +173,33 @@ describe('ApiClient', () => {
       }
     })
 
+    it('does not use HTML gateway pages as the error message', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: {
+          get: (key: string) => {
+            if (key === 'content-type') return 'text/html'
+            if (key === 'content-length') return null
+            return null
+          }
+        },
+        json: () => Promise.reject(new Error('not json')),
+        text: () => Promise.resolve('<!DOCTYPE html><html><body><h1>Updating, please wait...</h1></body></html>')
+      })
+
+      try {
+        await client.get('/api/health')
+        throw new Error('expected request to fail')
+      } catch (err: any) {
+        expect(err).toBeInstanceOf(ApiError)
+        expect(err.message).toBe('Service unavailable')
+        expect(err.message).not.toMatch(/<html|Updating/i)
+        expect(err.status).toBe(503)
+      }
+    })
+
     it('calls onApiError for non-401 errors', async () => {
       const onApiError = jest.fn()
       client.onApiError = onApiError

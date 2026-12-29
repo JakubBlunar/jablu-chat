@@ -6,9 +6,10 @@ import { DesktopChrome } from './components/desktop/DesktopChrome'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RestoreLastLocation } from './components/layout/RestoreLastLocation'
 import { isElectron } from './lib/electron'
-import { api } from './lib/api'
+import { api, isGatewayStatus, looksLikeMarkup } from './lib/api'
 import './stores/settings.store'
 import { showToast } from './stores/toast.store'
+import { i18n } from '@/i18n/config'
 import { clearNotifications, getNotifSettings, setupElectronNavigation, setupPushNavigation, subscribeToPush } from './lib/notifications'
 import { startAppVisibilityTracking } from './lib/appVisibility'
 import { setNotificationNavigator } from './lib/notificationNavigation'
@@ -75,8 +76,17 @@ function AuthBootstrap() {
     api.onTokenRefresh = (accessToken, refreshToken) => {
       useAuthStore.setState({ accessToken, refreshToken })
     }
+    let lastUnavailableToast = 0
     api.onApiError = (err) => {
-      showToast('Error', err.message)
+      if (isGatewayStatus(err.status)) {
+        const now = Date.now()
+        if (now - lastUnavailableToast < 10_000) return
+        lastUnavailableToast = now
+        showToast(i18n.t('common:serverUnavailableTitle'), i18n.t('common:serverUnavailableBody'))
+        return
+      }
+      const body = looksLikeMarkup(err.message) ? i18n.t('common:requestFailed') : err.message
+      showToast(i18n.t('common:error'), body)
     }
     return () => {
       api.onAuthFailure = null

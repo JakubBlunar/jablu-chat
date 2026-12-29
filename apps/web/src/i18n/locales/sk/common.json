@@ -69,5 +69,9 @@
   "serverIncompatible": "Táto aplikácia nie je kompatibilná s nakonfigurovaným serverom.",
   "unknown": "Neznámy",
   "image": "Obrázok",
-  "youtubeVideo": "Video na YouTube"
+  "youtubeVideo": "Video na YouTube",
+  "error": "Chyba",
+  "requestFailed": "Požiadavka zlyhala. Skúste to znova.",
+  "serverUnavailableTitle": "Jablu je nedostupné",
+  "serverUnavailableBody": "Server sa aktualizuje alebo je dočasne nedostupný. Počkajte chvíľu a skúste to znova."
 }

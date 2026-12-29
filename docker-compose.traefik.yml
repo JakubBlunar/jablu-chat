@@ -13,17 +13,36 @@ services:
     labels:
       - 'traefik.enable=true'
 
-      # Main router — all traffic for this host
+      # Browser router — HTML maintenance page when the stack is down
       - 'traefik.http.routers.jablu.rule=Host(`${SERVER_HOST}`)'
       - 'traefik.http.routers.jablu.entrypoints=websecure'
       - 'traefik.http.routers.jablu.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.jablu.priority=10'
       - 'traefik.http.services.jablu.loadbalancer.server.port=80'
       - 'traefik.http.routers.jablu.middlewares=jablu-errors@docker'
+      # If the API is unhealthy, take the site out of rotation so a browser
+      # gets the maintenance page instead of a half-loaded SPA.
+      - 'traefik.http.services.jablu.loadbalancer.healthcheck.path=/api/health'
+      - 'traefik.http.services.jablu.loadbalancer.healthcheck.interval=5s'
+      - 'traefik.http.services.jablu.loadbalancer.healthcheck.timeout=3s'
 
-      # Error pages middleware — shows maintenance page when Nginx is down
+      # Error pages middleware — shows maintenance page when Nginx/API is down
       - 'traefik.http.middlewares.jablu-errors.errors.status=502-504'
       - 'traefik.http.middlewares.jablu-errors.errors.service=jablu-maintenance@docker'
       - 'traefik.http.middlewares.jablu-errors.errors.query=/'
+
+      # API router — JSON 503, never the HTML maintenance page. Traefik's
+      # errors middleware would otherwise replace nginx/API 503 bodies with
+      # maintenance.html, which the app then toasted as a raw-HTML "error".
+      - 'traefik.http.routers.jablu-api.rule=Host(`${SERVER_HOST}`) && PathPrefix(`/api`)'
+      - 'traefik.http.routers.jablu-api.entrypoints=websecure'
+      - 'traefik.http.routers.jablu-api.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.jablu-api.service=jablu'
+      - 'traefik.http.routers.jablu-api.priority=100'
+      - 'traefik.http.routers.jablu-api.middlewares=jablu-api-errors@docker'
+      - 'traefik.http.middlewares.jablu-api-errors.errors.status=502-504'
+      - 'traefik.http.middlewares.jablu-api-errors.errors.service=jablu-maintenance@docker'
+      - 'traefik.http.middlewares.jablu-api-errors.errors.query=/unavailable.json'
 
       # Admin rate-limit router — strict throttle on /api/admin
       - 'traefik.http.routers.jablu-admin.rule=Host(`${SERVER_HOST}`) && PathPrefix(`/api/admin`)'
@@ -31,7 +50,7 @@ services:
       - 'traefik.http.routers.jablu-admin.tls.certresolver=letsencrypt'
       - 'traefik.http.routers.jablu-admin.service=jablu'
       - 'traefik.http.routers.jablu-admin.priority=200'
-      - 'traefik.http.routers.jablu-admin.middlewares=admin-ratelimit@docker'
+      - 'traefik.http.routers.jablu-admin.middlewares=admin-ratelimit@docker,jablu-api-errors@docker'
 
       # Rate limit: 10 req/s average, burst up to 20
       - 'traefik.http.middlewares.admin-ratelimit.ratelimit.average=10'
@@ -66,10 +85,12 @@ services:
     image: nginx:alpine
     volumes:
       - ./docker/nginx/maintenance.html:/usr/share/nginx/html/index.html:ro
+      - ./docker/nginx/unavailable.json:/usr/share/nginx/html/unavailable.json:ro
     networks:
       - web
     labels:
       - 'traefik.enable=true'
+      - 'traefik.docker.network=web'
       - 'traefik.http.services.jablu-maintenance.loadbalancer.server.port=80'
       # No routers — only reachable as an error service
     restart: unless-stopped
