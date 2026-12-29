@@ -42,6 +42,7 @@ import type {
 
 import { readPersistedAuth, writePersistedAuth } from './auth-storage'
 import { ApiError, looksLikeMarkup, readApiError, unexpectedHtmlSuccess, type ErrorResponseLike } from './errors'
+import { areLocalErrorsActive } from './localErrors'
 import type {
   ActiveSession,
   AuditLogEntry,
@@ -156,7 +157,7 @@ export class ApiClient {
 
     if (!res.ok) {
       const apiError = await readApiError(res)
-      if (reportErrors && res.status !== 401) this.onApiError?.(apiError)
+      if (reportErrors && res.status !== 401 && !areLocalErrorsActive()) this.onApiError?.(apiError)
       throw apiError
     }
 
@@ -170,7 +171,7 @@ export class ApiClient {
 
     const htmlSuccess = unexpectedHtmlSuccess(res)
     if (htmlSuccess) {
-      if (reportErrors) this.onApiError?.(htmlSuccess)
+      if (reportErrors && !areLocalErrorsActive()) this.onApiError?.(htmlSuccess)
       throw htmlSuccess
     }
 
@@ -178,7 +179,7 @@ export class ApiClient {
       const text = await res.text()
       if (looksLikeMarkup(text)) {
         const markupSuccess = new ApiError('Service unavailable', 503, undefined)
-        if (reportErrors) this.onApiError?.(markupSuccess)
+        if (reportErrors && !areLocalErrorsActive()) this.onApiError?.(markupSuccess)
         throw markupSuccess
       }
     } catch (err) {

@@ -73,5 +73,20 @@
   "error": "Chyba",
   "requestFailed": "Požiadavka zlyhala. Skúste to znova.",
   "serverUnavailableTitle": "Jablu je nedostupné",
-  "serverUnavailableBody": "Server sa aktualizuje alebo je dočasne nedostupný. Počkajte chvíľu a skúste to znova."
+  "serverUnavailableBody": "Server sa aktualizuje alebo je dočasne nedostupný. Počkajte chvíľu a skúste to znova.",
+  "apiErrors": {
+    "invalidCredentials": "Nesprávny e-mail alebo heslo",
+    "emailInUse": "E-mail sa už používa",
+    "usernameTaken": "Používateľské meno je už obsadené",
+    "inviteRequired": "Na registráciu je potrebný pozývací kód",
+    "invalidInvite": "Neplatný pozývací kód",
+    "inviteUsed": "Tento pozývací kód už bol použitý",
+    "inviteExpired": "Platnosť tohto pozývacieho kódu vypršala",
+    "inviteEmailMismatch": "Tento pozývací kód nie je určený pre túto e-mailovú adresu",
+    "invalidResetToken": "Odkaz na obnovenie hesla je neplatný alebo vypršal",
+    "currentPasswordIncorrect": "Súčasné heslo je nesprávne",
+    "passwordIncorrect": "Heslo je nesprávne",
+    "invalidTimezone": "Neplatné časové pásmo",
+    "tooManyAttempts": "Príliš veľa pokusov. Počkajte a skúste to znova."
+  }
 }

@@ -1,5 +1,7 @@
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useChannelStore } from '@/stores/channel.store'
 import { useForumStore } from '@/stores/forum.store'
 import { useServerStore } from '@/stores/server.store'
@@ -87,12 +89,12 @@ export function useEditChannel({ channel, onClose }: { channel: Channel; onClose
     setNewTagSaving(true)
     setError(null)
     try {
-      const created = await api.createForumTag(channel.id, { name, color: newTagColor || undefined })
+      const created = await withLocalErrors(() => api.createForumTag(channel.id, { name, color: newTagColor || undefined }))
       setForumTags((prev) => [...prev, created])
       void useForumStore.getState().fetchTags(channel.id)
       setNewTagName('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.createTagFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.createTagFailed')))
     } finally {
       setNewTagSaving(false)
     }
@@ -103,11 +105,11 @@ export function useEditChannel({ channel, onClose }: { channel: Channel; onClose
       setForumTags((prev) => prev.map((t) => (t.id === tagId ? { ...t, saving: true } : t)))
       setError(null)
       try {
-        const updated = await api.updateForumTag(channel.id, tagId, { name: name.trim(), color })
+        const updated = await withLocalErrors(() => api.updateForumTag(channel.id, tagId, { name: name.trim(), color }))
         setForumTags((prev) => prev.map((t) => (t.id === tagId ? updated : t)))
         void useForumStore.getState().fetchTags(channel.id)
       } catch (e) {
-        setError(e instanceof Error ? e.message : tChannels('errors.updateTagFailed'))
+        setError(userFacingErrorMessage(e, tChannels('errors.updateTagFailed')))
         setForumTags((prev) => prev.map((t) => (t.id === tagId ? { ...t, saving: false } : t)))
       }
     },
@@ -119,11 +121,11 @@ export function useEditChannel({ channel, onClose }: { channel: Channel; onClose
       setForumTags((prev) => prev.map((t) => (t.id === tagId ? { ...t, deleting: true } : t)))
       setError(null)
       try {
-        await api.deleteForumTag(channel.id, tagId)
+        await withLocalErrors(() => api.deleteForumTag(channel.id, tagId))
         setForumTags((prev) => prev.filter((t) => t.id !== tagId))
         void useForumStore.getState().fetchTags(channel.id)
       } catch (e) {
-        setError(e instanceof Error ? e.message : tChannels('errors.deleteTagFailed'))
+        setError(userFacingErrorMessage(e, tChannels('errors.deleteTagFailed')))
         setForumTags((prev) => prev.map((t) => (t.id === tagId ? { ...t, deleting: false } : t)))
       }
     },
@@ -157,11 +159,13 @@ export function useEditChannel({ channel, onClose }: { channel: Channel; onClose
       if (layoutChanged) patch.defaultLayout = defaultLayout
       if (guidelinesChanged) patch.postGuidelines = postGuidelines.trim() || null
       if (requireTagsChanged) patch.requireTags = requireTags
-      await api.updateChannel(currentServerId, channel.id, patch)
-      await fetchChannels(currentServerId)
+      await withLocalErrors(async () => {
+        await api.updateChannel(currentServerId, channel.id, patch)
+        await fetchChannels(currentServerId)
+      })
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.updateChannelFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.updateChannelFailed')))
     } finally {
       setSaving(false)
     }
@@ -195,14 +199,16 @@ export function useEditChannel({ channel, onClose }: { channel: Channel; onClose
     setDeleting(true)
     setError(null)
     try {
-      await api.deleteChannel(currentServerId, channel.id)
-      await fetchChannels(currentServerId)
+      await withLocalErrors(async () => {
+        await api.deleteChannel(currentServerId, channel.id)
+        await fetchChannels(currentServerId)
+      })
       if (currentChannelId === channel.id) {
         goToServer(currentServerId)
       }
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.deleteChannelFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.deleteChannelFailed')))
       setDeleting(false)
     }
   }, [currentServerId, channel.id, currentChannelId, goToServer, fetchChannels, onClose, tChannels])

@@ -6,6 +6,7 @@ import SimpleBar from 'simplebar-react'
 import { Button, InlineAlert } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { getAppIntlLocale } from '@/lib/format-time'
 
 interface InviteModalProps {
@@ -31,7 +32,7 @@ export function InviteModal({ serverId, serverName, vanityCode, onClose, overlay
   const fetchInvites = useCallback(async () => {
     setError(null)
     try {
-      const data = await api.getInvites(serverId)
+      const data = await withLocalErrors(() => api.getInvites(serverId))
       setInvites(data)
     } catch {
       setError(t('invite.loadFailed'))
@@ -48,10 +49,10 @@ export function InviteModal({ serverId, serverName, vanityCode, onClose, overlay
     setCreating(true)
     setError(null)
     try {
-      const invite = await api.createInvite(serverId, {
+      const invite = await withLocalErrors(() => api.createInvite(serverId, {
         maxUses: maxUses ? parseInt(maxUses, 10) : undefined,
         expiresInMinutes: expiresIn ? parseInt(expiresIn, 10) : undefined
-      })
+      }))
       setInvites((prev) => [invite, ...prev])
     } catch {
       setError(t('invite.createFailed'))
@@ -63,7 +64,7 @@ export function InviteModal({ serverId, serverName, vanityCode, onClose, overlay
   async function handleDelete(id: string) {
     setError(null)
     try {
-      await api.deleteInvite(id)
+      await withLocalErrors(() => api.deleteInvite(id))
       setInvites((prev) => prev.filter((i) => i.id !== id))
     } catch {
       setError(t('invite.deleteFailed'))

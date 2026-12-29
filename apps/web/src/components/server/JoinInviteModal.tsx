@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useServerStore } from '@/stores/server.store'
 
 interface JoinInviteModalProps {
@@ -26,16 +28,18 @@ export function JoinInviteModal({ onClose }: JoinInviteModalProps) {
     setLoading(true)
     setError(null)
     try {
-      // Try vanity first, fall back to regular invite
-      try {
-        await api.joinViaVanity(trimmed)
-      } catch {
-        await api.joinViaInvite(trimmed)
-      }
-      await fetchServers()
+      await withLocalErrors(async () => {
+        // Try vanity first, fall back to regular invite
+        try {
+          await api.joinViaVanity(trimmed)
+        } catch {
+          await api.joinViaInvite(trimmed)
+        }
+        await fetchServers()
+      })
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('join.failed'))
+      setError(userFacingErrorMessage(e, t('join.failed')))
     } finally {
       setLoading(false)
     }

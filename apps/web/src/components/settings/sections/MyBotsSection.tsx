@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input, InlineAlert } from '@/components/ui'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 
 const USERNAME_PATTERN = /^[a-z0-9_-]{2,32}$/
 
@@ -40,7 +41,7 @@ export function MyBotsSection() {
   const fetchBots = useCallback(async () => {
     setSectionError(null)
     try {
-      const list = await api.listOwnBots()
+      const list = await withLocalErrors(() => api.listOwnBots())
       setBots(list)
     } catch {
       setSectionError(t('bots.loadFailed'))
@@ -72,12 +73,12 @@ export function MyBotsSection() {
     setSectionError(null)
     setCreating(true)
     try {
-      const created = await api.createBot({
+      const created = await withLocalErrors(() => api.createBot({
         username: u,
         displayName: displayName.trim(),
         description: description.trim() || undefined,
         public: isPublic
-      })
+      }))
       setBots((prev) => [created, ...prev])
       setNewBotToken(created.token)
       setRegenerated(null)
@@ -95,7 +96,7 @@ export function MyBotsSection() {
     if (!deleteTarget) return
     setSectionError(null)
     try {
-      await api.deleteBot(deleteTarget.id)
+      await withLocalErrors(() => api.deleteBot(deleteTarget.id))
       setBots((prev) => prev.filter((b) => b.id !== deleteTarget.id))
       setDeleteTarget(null)
       setNewBotToken(null)
@@ -115,7 +116,7 @@ export function MyBotsSection() {
     async (bot: BotApplication) => {
       setSectionError(null)
       try {
-        const updated = await api.updateBot(bot.id, { public: !bot.public })
+        const updated = await withLocalErrors(() => api.updateBot(bot.id, { public: !bot.public }))
         setBots((prev) => prev.map((b) => (b.id === bot.id ? { ...b, public: updated.public } : b)))
       } catch {
         setSectionError(t('bots.visibilityFailed'))
@@ -135,10 +136,10 @@ export function MyBotsSection() {
     setSaving(true)
     setSectionError(null)
     try {
-      const updated = await api.updateBot(editingBot.id, {
+      const updated = await withLocalErrors(() => api.updateBot(editingBot.id, {
         displayName: editDisplayName.trim(),
         description: editDescription.trim()
-      })
+      }))
       setBots((prev) => prev.map((b) => (b.id === editingBot.id ? { ...b, ...updated } : b)))
       setEditingBot(null)
     } catch {
@@ -153,7 +154,7 @@ export function MyBotsSection() {
       setSectionError(null)
       setRegeneratingId(botId)
       try {
-        const { token } = await api.regenerateBotToken(botId)
+        const { token } = await withLocalErrors(() => api.regenerateBotToken(botId))
         setNewBotToken(null)
         setRegenerated({ botId, token })
       } catch {

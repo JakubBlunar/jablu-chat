@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert, Input } from '@/components/ui'
 import { api, resolveMediaUrl } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useServerStore } from '@/stores/server.store'
 import type { Server } from '@/stores/server.store'
 import { CameraIcon } from '../serverSettingsIcons'
@@ -28,7 +30,7 @@ export function OverviewTab({ server }: { server: Server }) {
     setError(null)
     setSaved(null)
     try {
-      await api.updateServer(server.id, { name: name.trim() })
+      await withLocalErrors(() => api.updateServer(server.id, { name: name.trim() }))
       updateServerInList(server.id, { name: name.trim() })
       setName(name.trim())
       setSaved(t('lists.saved'))
@@ -51,7 +53,7 @@ export function OverviewTab({ server }: { server: Server }) {
         return preview
       })
       try {
-        const updated = (await api.uploadServerIcon(server.id, file)) as {
+        const updated = (await withLocalErrors(() => api.uploadServerIcon(server.id, file))) as {
           iconUrl: string
         }
         updateServerInList(server.id, { iconUrl: updated.iconUrl })
@@ -77,7 +79,7 @@ export function OverviewTab({ server }: { server: Server }) {
     setIconBusy(true)
     setError(null)
     try {
-      await api.deleteServerIcon(server.id)
+      await withLocalErrors(() => api.deleteServerIcon(server.id))
       updateServerInList(server.id, { iconUrl: null })
       setIconPreview(null)
     } catch {
@@ -198,11 +200,11 @@ export function OverviewTab({ server }: { server: Server }) {
               setVanityError(null)
               setSaved(null)
               try {
-                await api.updateServer(server.id, { vanityCode: vanityCode || null })
+                await withLocalErrors(() => api.updateServer(server.id, { vanityCode: vanityCode || null }))
                 updateServerInList(server.id, { vanityCode: vanityCode || null })
                 setSaved(t('lists.saved'))
               } catch (e) {
-                setVanityError(e instanceof Error ? e.message : t('overview.vanityUpdateFailed'))
+                setVanityError(userFacingErrorMessage(e, t('overview.vanityUpdateFailed')))
               } finally {
                 setSavingVanity(false)
               }

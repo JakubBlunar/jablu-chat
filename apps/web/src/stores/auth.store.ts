@@ -13,6 +13,7 @@ import type {
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { api } from '../lib/api'
+import { withLocalErrors } from '../lib/api/localErrors'
 import { unsubscribeFromPush } from '../lib/notifications'
 import { useTranslationStore } from './translation.store'
 import { cleanupSession } from './sessionCleanup'
@@ -217,7 +218,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       updateProfile: async (data) => {
-        const user = await api.updateProfile(data)
+        const user = await withLocalErrors(() => api.updateProfile(data))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
         const { useMemberStore } = await import('@/stores/member.store')
@@ -227,14 +228,14 @@ export const useAuthStore = create<AuthState>()(
       updateLocale: async (locale) => {
         const userId = get().user?.id
         if (!userId) throw new Error('Cannot update locale without an authenticated user')
-        const user = await api.updateLocale(locale)
+        const user = await withLocalErrors(() => api.updateLocale(locale))
         if (get().user?.id !== userId) return
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
       },
 
       uploadAvatar: async (file) => {
-        const user = await api.uploadAvatar(file)
+        const user = await withLocalErrors(() => api.uploadAvatar(file))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
         const { useMemberStore } = await import('@/stores/member.store')
@@ -242,7 +243,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       deleteAvatar: async () => {
-        const user = await api.deleteAvatar()
+        const user = await withLocalErrors(() => api.deleteAvatar())
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
         const { useMemberStore } = await import('@/stores/member.store')
@@ -250,29 +251,29 @@ export const useAuthStore = create<AuthState>()(
       },
 
       changePassword: async (data) => {
-        await api.changePassword(data)
+        await withLocalErrors(() => api.changePassword(data))
       },
 
       changeEmail: async (data) => {
-        const user = await api.changeEmail(data)
+        const user = await withLocalErrors(() => api.changeEmail(data))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
       },
 
       updateStatus: async (status, duration) => {
-        const user = await api.updateStatus(status, duration)
+        const user = await withLocalErrors(() => api.updateStatus(status, duration))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
       },
 
       updateCustomStatus: async (customStatus: string | null) => {
-        const user = await api.updateCustomStatus(customStatus)
+        const user = await withLocalErrors(() => api.updateCustomStatus(customStatus))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
       },
 
       updateDmPrivacy: async (dmPrivacy) => {
-        const user = await api.updateDmPrivacy(dmPrivacy)
+        const user = await withLocalErrors(() => api.updateDmPrivacy(dmPrivacy))
         const u = normalizeAuthUser(user)
         set({ user: u, isManualStatus: manualPresenceActive(u) })
       },
@@ -280,7 +281,7 @@ export const useAuthStore = create<AuthState>()(
       updatePushPrefs: async (data) => {
         const userId = get().user?.id
         const revision = sessionRevision
-        const updated = await api.updatePushPrefs(data)
+        const updated = await withLocalErrors(() => api.updatePushPrefs(data))
         const user = get().user
         if (!user || user.id !== userId || updated.id !== userId || revision !== sessionRevision) return
         set({

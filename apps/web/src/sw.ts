@@ -22,7 +22,7 @@ cleanupOutdatedCaches()
 const appShell = createHandlerBoundToURL('index.html')
 registerRoute(new NavigationRoute(
   (params) => handleAppNavigation(params.request, () => appShell(params)),
-  { denylist: [/^\/api\//, /^\/socket\.io\//] }
+  { denylist: [/^\/api\//, /^\/socket\.io\//, /^\/livekit\//] }
 ))
 
 // Hashed optional chunks remain available offline after their first use. Keep

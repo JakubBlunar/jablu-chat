@@ -4,6 +4,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { Button, Input } from '@/components/ui'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 import { useAuthStore } from '@/stores/auth.store'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -46,7 +47,7 @@ function PasswordChangeForm() {
       setNewPassword('')
       setConfirmPassword('')
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('account.passwordChangeFailed'))
+      setError(userFacingErrorMessage(err, t('account.passwordChangeFailed')))
     } finally {
       setLoading(false)
     }
@@ -103,7 +104,7 @@ function EmailChangeForm() {
       setEmail('')
       setPassword('')
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('account.emailChangeFailed'))
+      setError(userFacingErrorMessage(err, t('account.emailChangeFailed')))
     } finally {
       setLoading(false)
     }

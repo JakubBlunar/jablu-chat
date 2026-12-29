@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import React from 'react'
+jest.mock('@/components/MarkdownContent', () => ({
+  MarkdownContent: ({ content }: { content: string }) => <p>{content}</p>
+}))
+jest.mock('@/components/channel/ChannelNote', () => ({ ChannelNote: () => null }))
+
 import { MessageArea } from './MessageArea'
 import { useDmStore } from '@/stores/dm.store'
 import { useMessageStore } from '@/stores/message.store'

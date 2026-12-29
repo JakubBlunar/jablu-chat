@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Textarea'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useChannelPermissionsStore } from '@/stores/channel-permissions.store'
 import { useChannelStore } from '@/stores/channel.store'
 
@@ -32,7 +33,7 @@ export function ChannelNote({ channel }: { channel: Channel }) {
     setError(false)
     try {
       const description = next.trim() || null
-      await api.updateChannel(channel.serverId, channel.id, { description })
+      await withLocalErrors(() => api.updateChannel(channel.serverId, channel.id, { description }))
       const current = useChannelStore.getState().channels.find((item) => item.id === channel.id)
       if (current) useChannelStore.getState().updateChannel({ ...current, description })
       setEditing(false)

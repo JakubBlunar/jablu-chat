@@ -4,6 +4,8 @@ import { Input, ModalFooter } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { useAppNavigate } from '@/hooks/useAppNavigate'
 import { useServerStore } from '@/stores/server.store'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 
 type CreateServerModalProps = {
   open: boolean
@@ -29,12 +31,12 @@ export function CreateServerModal({ open, onClose }: CreateServerModalProps) {
     setBusy(true)
     setError(null)
     try {
-      const server = await createServer(trimmed)
+      const server = await withLocalErrors(() => createServer(trimmed))
       void goToChannel(server.id)
       setName('')
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('createServer.createFailed'))
+      setError(userFacingErrorMessage(e, t('createServer.createFailed')))
     } finally {
       setBusy(false)
     }

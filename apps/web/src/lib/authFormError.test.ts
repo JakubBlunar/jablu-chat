@@ -8,7 +8,11 @@ describe('authFormErrorMessage', () => {
     expect(authFormErrorMessage(new ApiError('Service unavailable', 503, undefined), t)).toBe('serverUnavailable')
   })
 
-  it('keeps API validation messages', () => {
+  it('localizes known login failures', () => {
+    expect(authFormErrorMessage(new ApiError('Invalid email or password', 401, undefined), t)).toBe('invalidCredentials')
+  })
+
+  it('keeps unmapped API validation messages', () => {
     expect(authFormErrorMessage(new ApiError('Invalid credentials', 401, undefined), t)).toBe('Invalid credentials')
   })
 

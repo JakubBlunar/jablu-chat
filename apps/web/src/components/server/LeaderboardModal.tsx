@@ -5,6 +5,8 @@ import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { UserAvatar } from '@/components/UserAvatar'
 import { Spinner } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { serverDisplayName } from '@/lib/serverProfile'
 import { useMemberStore } from '@/stores/member.store'
 import { getAppIntlLocale } from '@/lib/format-time'
@@ -24,10 +26,10 @@ export function LeaderboardModal({ serverId, onClose }: { serverId: string; onCl
   useEffect(() => {
     let cancelled = false
     setError(null)
-    Promise.all([
+    withLocalErrors(() => Promise.all([
       api.getXpLeaderboard(serverId),
       api.getMyXpProgress(serverId).catch(() => null)
-    ])
+    ]))
       .then(([list, progress]) => {
         if (cancelled) return
         setRows(list)
@@ -35,7 +37,7 @@ export function LeaderboardModal({ serverId, onClose }: { serverId: string; onCl
       })
       .catch((e) => {
         if (cancelled) return
-        setError(e instanceof Error ? e.message : tServer('leaderboard.loadFailed'))
+        setError(userFacingErrorMessage(e, tServer('leaderboard.loadFailed')))
         setRows([])
       })
     return () => {

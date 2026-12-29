@@ -58,6 +58,20 @@ services:
       - 'traefik.http.middlewares.admin-ratelimit.ratelimit.period=1s'
       - 'traefik.http.middlewares.admin-ratelimit.ratelimit.sourceCriterion.ipStrategy.depth=1'
 
+      # Realtime transports — JSON 503, never the HTML maintenance page.
+      - 'traefik.http.routers.jablu-socket.rule=Host(`${SERVER_HOST}`) && PathPrefix(`/socket.io`)'
+      - 'traefik.http.routers.jablu-socket.entrypoints=websecure'
+      - 'traefik.http.routers.jablu-socket.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.jablu-socket.service=jablu'
+      - 'traefik.http.routers.jablu-socket.priority=100'
+      - 'traefik.http.routers.jablu-socket.middlewares=jablu-api-errors@docker'
+      - 'traefik.http.routers.jablu-livekit.rule=Host(`${SERVER_HOST}`) && PathPrefix(`/livekit`)'
+      - 'traefik.http.routers.jablu-livekit.entrypoints=websecure'
+      - 'traefik.http.routers.jablu-livekit.tls.certresolver=letsencrypt'
+      - 'traefik.http.routers.jablu-livekit.service=jablu'
+      - 'traefik.http.routers.jablu-livekit.priority=100'
+      - 'traefik.http.routers.jablu-livekit.middlewares=jablu-api-errors@docker'
+
   # Optional TURN/TLS. Set TURN_ENABLED=true, TURN_HOST and LIVEKIT_CONFIG_FILE
   # in .env after preparing the LiveKit TURN config (see docs/DEPLOYMENT.md).
   # Traefik terminates TLS on 443 and sends raw TURN to internal port 5349.

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, type SearchResult } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 export type Scope = 'server' | 'channel' | 'conversation' | 'dm' | 'all'
 export function useMessageSearch({
   query,
@@ -55,7 +57,7 @@ export function useMessageSearch({
         else if (s === 'channel' && currentChannelId) opts.channelId = currentChannelId
         else if (s === 'conversation' && conversationId) opts.conversationId = conversationId
         else if (s === 'dm') opts.dmOnly = true
-        const data = await api.searchMessages(q, opts, { signal: controller.signal })
+        const data = await withLocalErrors(() => api.searchMessages(q, opts, { signal: controller.signal }))
         if (request !== requestId.current) return
         setResults(data.results)
         setTotal(data.total)
@@ -63,7 +65,7 @@ export function useMessageSearch({
         if (request !== requestId.current) return
         setResults([])
         setTotal(0)
-        setError({ message: error instanceof ApiError ? error.message : undefined })
+        setError({ message: error instanceof ApiError ? userFacingErrorMessage(error, '') || undefined : undefined })
       } finally {
         if (request === requestId.current) setLoading(false)
       }

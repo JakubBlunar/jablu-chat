@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Spinner } from '@/components/ui/Spinner'
 import { api, type ActiveSession } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useAuthStore } from '@/stores/auth.store'
 
 function parseUA(ua: string | null, t: TFunction<'settings'>): string {
@@ -43,8 +44,7 @@ export function ActiveSessionsSection() {
 
   useEffect(() => {
     let cancelled = false
-    api
-      .getSessions()
+    withLocalErrors(() => api.getSessions())
       .then((data) => {
         if (!cancelled) setSessions(data)
       })
@@ -62,7 +62,7 @@ export function ActiveSessionsSection() {
   const handleRevoke = async (id: string) => {
     setRevoking(id)
     try {
-      await api.revokeSession(id)
+      await withLocalErrors(() => api.revokeSession(id))
       setSessions((prev) => prev.filter((s) => s.id !== id))
     } catch {
       setError(t('sessions.revokeFailed'))
@@ -75,7 +75,7 @@ export function ActiveSessionsSection() {
     setRevoking('all')
     try {
       const rt = useAuthStore.getState().refreshToken
-      await api.revokeAllSessions(rt ?? '')
+      await withLocalErrors(() => api.revokeAllSessions(rt ?? ''))
       setSessions((prev) => prev.slice(0, 1))
     } catch {
       setError(t('sessions.revokeAllFailed'))

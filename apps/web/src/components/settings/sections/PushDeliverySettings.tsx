@@ -6,6 +6,7 @@ import { useTimeZoneOptions } from '@/hooks/useTimeZoneOptions'
 import { cn } from '@/lib/cn'
 import { minutesToTimeValue, timeValueToMinutes } from '@/lib/pushDeliveryTime'
 import { useAuthStore } from '@/stores/auth.store'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -67,7 +68,7 @@ export function PushDeliverySettings() {
       })
       setSuccess(t('pushDelivery.saved'))
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('pushDelivery.saveFailed'))
+      setError(userFacingErrorMessage(e, t('pushDelivery.saveFailed')))
     } finally {
       setSaving(false)
     }

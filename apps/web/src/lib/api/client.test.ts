@@ -219,6 +219,16 @@ describe('ApiClient', () => {
       expect(onApiError).not.toHaveBeenCalled()
     })
 
+    it('does not toast errors while a form is handling them locally', async () => {
+      const { withLocalErrors } = await import('./localErrors')
+      const onApiError = jest.fn()
+      client.onApiError = onApiError
+      mockFetch.mockResolvedValue(jsonResponse({ message: 'nope' }, 400))
+
+      await expect(withLocalErrors(() => client.get('/api/bad'))).rejects.toThrow()
+      expect(onApiError).not.toHaveBeenCalled()
+    })
+
     it('does not toast login failures that the form already shows', async () => {
       const onApiError = jest.fn()
       client.onApiError = onApiError

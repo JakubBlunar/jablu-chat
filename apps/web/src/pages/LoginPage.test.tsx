@@ -54,3 +54,26 @@ it('shows a localized outage message instead of a raw gateway error', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent('serverUnavailable')
   expect(screen.queryByText(/Service unavailable|<html/i)).not.toBeInTheDocument()
 })
+
+it('localizes invalid credentials instead of showing the raw API message', async () => {
+  const user = userEvent.setup()
+  useAuthStore.setState({
+    isAuthenticated: false,
+    isLoading: false,
+    login: jest.fn().mockRejectedValue(new ApiError('Invalid email or password', 401, undefined))
+  })
+  render(
+    <MemoryRouter initialEntries={['/login']}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+
+  await user.type(screen.getByLabelText('email'), 'user@example.com')
+  await user.type(screen.getByLabelText('password'), 'password1')
+  await user.click(screen.getByRole('button', { name: 'logIn' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('invalidCredentials')
+  expect(screen.queryByText('Invalid email or password')).not.toBeInTheDocument()
+})

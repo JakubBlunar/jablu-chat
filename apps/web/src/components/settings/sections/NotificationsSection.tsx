@@ -10,6 +10,8 @@ import {
 import { ToggleRow } from '@/components/settings/ToggleRow'
 import { Button } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useAuthStore } from '@/stores/auth.store'
 import { useSettingsStore } from '@/stores/settings.store'
 import { PushDeliverySettings } from '@/components/settings/sections/PushDeliverySettings'
@@ -103,14 +105,14 @@ export function NotificationsSection() {
     // server-to-device push transport that follows.
     showNotification(t('notifications.testNotificationTitle'), t('notifications.testNotificationBody'), '/channels/@me')
     try {
-      const res = await api.post<{ devices: number }>('/api/push/test', {})
+      const res = await withLocalErrors(() => api.post<{ devices: number }>('/api/push/test', {}))
       setTestResult(
         res.devices > 0
           ? t('notifications.queuedForDevices', { count: res.devices })
           : t('notifications.noRegisteredDevices')
       )
     } catch (e: unknown) {
-      setTestResult(e instanceof Error ? e.message : t('notifications.testPushFailed'))
+      setTestResult(userFacingErrorMessage(e, t('notifications.testPushFailed')))
     }
   }
 

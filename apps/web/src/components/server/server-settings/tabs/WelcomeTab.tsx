@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert, Select, Textarea } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useChannelStore } from '@/stores/channel.store'
 import { useServerStore } from '@/stores/server.store'
 import type { Server } from '@/stores/server.store'
@@ -27,10 +29,10 @@ export function WelcomeTab({ server }: { server: Server }) {
     setError(null)
     setSuccess(false)
     try {
-      await api.updateServer(server.id, {
+      await withLocalErrors(() => api.updateServer(server.id, {
         welcomeChannelId: channelId || null,
         welcomeMessage: message || null
-      })
+      }))
       updateServerInList(server.id, {
         welcomeChannelId: channelId || null,
         welcomeMessage: message || null
@@ -38,7 +40,7 @@ export function WelcomeTab({ server }: { server: Server }) {
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('welcome.saveFailed'))
+      setError(userFacingErrorMessage(e, t('welcome.saveFailed')))
     } finally {
       setSaving(false)
     }
@@ -48,15 +50,15 @@ export function WelcomeTab({ server }: { server: Server }) {
     setSaving(true)
     setError(null)
     try {
-      await api.updateServer(server.id, {
+      await withLocalErrors(() => api.updateServer(server.id, {
         welcomeChannelId: null,
         welcomeMessage: null
-      })
+      }))
       updateServerInList(server.id, { welcomeChannelId: null, welcomeMessage: null })
       setChannelId('')
       setMessage('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('welcome.disableFailed'))
+      setError(userFacingErrorMessage(e, t('welcome.disableFailed')))
     } finally {
       setSaving(false)
     }

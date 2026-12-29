@@ -44,8 +44,7 @@ export class RestClient {
     })
 
     if (!res.ok) {
-      await res.text().catch(() => '')
-      throw new Error(`HTTP ${res.status}`)
+      throw new Error(await readSdkErrorMessage(res))
     }
 
     const contentType = res.headers.get('content-type')
@@ -70,4 +69,24 @@ export class RestClient {
   private delete(path: string) {
     return this.request('DELETE', path)
   }
+}
+
+async function readSdkErrorMessage(res: Response): Promise<string> {
+  const fallback = res.status === 502 || res.status === 503 || res.status === 504
+    ? 'Service unavailable'
+    : `HTTP ${res.status}`
+  const contentType = res.headers.get('content-type') ?? ''
+  try {
+    if (contentType.includes('application/json')) {
+      const body = await res.json() as { message?: unknown }
+      if (typeof body?.message === 'string' && body.message.trim()) return body.message
+      if (Array.isArray(body?.message)) return body.message.map(String).join(', ')
+      return fallback
+    }
+    const text = (await res.text()).trim()
+    if (text && !text.startsWith('<') && text.length <= 280) return text
+  } catch {
+    /* ignore */
+  }
+  return fallback
 }

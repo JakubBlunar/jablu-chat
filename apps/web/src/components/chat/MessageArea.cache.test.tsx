@@ -2,6 +2,11 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import React from 'react'
 import type { Message } from '@chat/shared'
+jest.mock('@/components/MarkdownContent', () => ({
+  MarkdownContent: ({ content }: { content: string }) => <p>{content}</p>
+}))
+jest.mock('@/components/channel/ChannelNote', () => ({ ChannelNote: () => null }))
+
 import { MessageArea } from './MessageArea'
 import { channelKey, clearCache, putContext } from '@/lib/cache/messageCache'
 import { useAuthStore } from '@/stores/auth.store'

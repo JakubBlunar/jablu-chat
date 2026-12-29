@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, IconButton, Input } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useMessageStore } from '@/stores/message.store'
 
 export function PollCreator({
@@ -43,7 +44,7 @@ export function PollCreator({
     setError(null)
     try {
       const validOptions = options.map((o) => o.trim()).filter(Boolean)
-      const msg = await api.createPoll(channelId, question.trim(), validOptions, multiSelect)
+      const msg = await withLocalErrors(() => api.createPoll(channelId, question.trim(), validOptions, multiSelect))
       useMessageStore.getState().addMessage(msg)
       onClose()
     } catch {

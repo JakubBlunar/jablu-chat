@@ -22,6 +22,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Button, ColorDot, ConfirmDialog, InlineAlert, Input } from '@/components/ui'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import type { Server } from '@/stores/server.store'
 
 function GripIcon() {
@@ -109,7 +110,7 @@ export function RolesTab({ server }: { server: Server }) {
   const fetchRoles = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await api.getRoles(server.id)
+      const data = await withLocalErrors(() => api.getRoles(server.id))
       setRoles(data)
     } catch {
       setError(t('roles.loadFailed'))
@@ -149,7 +150,7 @@ export function RolesTab({ server }: { server: Server }) {
     setRoles(reordered)
 
     try {
-      await api.reorderRoles(server.id, reordered.map((r) => r.id))
+      await withLocalErrors(() => api.reorderRoles(server.id, reordered.map((r) => r.id)))
     } catch {
       setError(t('roles.reorderFailed'))
       void fetchRoles()
@@ -159,7 +160,7 @@ export function RolesTab({ server }: { server: Server }) {
   const handleCreate = async () => {
     setError(null)
     try {
-      const role = await api.createRole(server.id, { name: t('roles.newRole'), permissions: '0', color: '#99aab5' })
+      const role = await withLocalErrors(() => api.createRole(server.id, { name: t('roles.newRole'), permissions: '0', color: '#99aab5' }))
       await fetchRoles()
       setSelected(role)
     } catch {
@@ -172,13 +173,13 @@ export function RolesTab({ server }: { server: Server }) {
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.updateRole(server.id, selected.id, {
+      const updated = await withLocalErrors(() => api.updateRole(server.id, selected.id, {
         name: editName,
         color: editColor,
         permissions: editPerms.toString(),
         selfAssignable: editSelfAssignable,
         isAdmin: editIsAdmin
-      })
+      }))
       setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
       setSelected(updated)
     } catch {
@@ -193,7 +194,7 @@ export function RolesTab({ server }: { server: Server }) {
     setError(null)
     setSaving(true)
     try {
-      await api.deleteRole(server.id, selected.id)
+      await withLocalErrors(() => api.deleteRole(server.id, selected.id))
       setRoles((prev) => prev.filter((r) => r.id !== selected.id))
       setSelected(null)
       setConfirmDelete(false)

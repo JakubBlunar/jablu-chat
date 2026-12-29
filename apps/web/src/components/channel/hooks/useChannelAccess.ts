@@ -9,6 +9,7 @@ import {
   type ChannelPermissionState
 } from '@chat/shared'
 import { api, ApiError } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useChannelPermissionsStore } from '@/stores/channel-permissions.store'
 
 export function useChannelAccess(serverId: string, channelId: string, enabled: boolean) {
@@ -27,7 +28,7 @@ export function useChannelAccess(serverId: string, channelId: string, enabled: b
     setLoading(true)
     setError(null)
     try {
-      const data = await api.getChannelAccess(serverId, channelId, { signal: controller.signal })
+      const data = await withLocalErrors(() => api.getChannelAccess(serverId, channelId, { signal: controller.signal }))
       if (controller.signal.aborted) return
       setContext(data)
       setRules(data.overrides)
@@ -82,10 +83,10 @@ export function useChannelAccess(serverId: string, channelId: string, enabled: b
     setSaving(true)
     setError(null)
     try {
-      const saved = await api.saveChannelAccess(serverId, channelId, {
+      const saved = await withLocalErrors(() => api.saveChannelAccess(serverId, channelId, {
         overrides: rules,
         expectedOverrides: context.overrides
-      })
+      }))
       setContext((previous) => (previous ? { ...previous, overrides: saved.overrides } : previous))
       setRules(saved.overrides)
       void useChannelPermissionsStore.getState().fetchChannelPermissions(serverId, true)

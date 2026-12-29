@@ -4,6 +4,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { CameraIcon } from '@/components/settings/SettingsModal'
 import { Button, Input, SectionHeading, Textarea } from '@/components/ui'
 import { useAuthStore } from '@/stores/auth.store'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 
 export function ProfileSection() {
   const { t } = useTranslation('settings')
@@ -27,7 +28,7 @@ export function ProfileSection() {
       try {
         await uploadAvatar(file)
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : t('profile.uploadFailed'))
+        setError(userFacingErrorMessage(err, t('profile.uploadFailed')))
       }
       if (fileInputRef.current) fileInputRef.current.value = ''
     },
@@ -38,7 +39,7 @@ export function ProfileSection() {
     try {
       await deleteAvatar()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('profile.removeAvatarFailed'))
+      setError(userFacingErrorMessage(err, t('profile.removeAvatarFailed')))
     }
   }, [deleteAvatar, t])
 
@@ -56,7 +57,7 @@ export function ProfileSection() {
       }
       setSuccess(t('profile.updated'))
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('profile.updateFailed'))
+      setError(userFacingErrorMessage(err, t('profile.updateFailed')))
     } finally {
       setLoading(false)
     }

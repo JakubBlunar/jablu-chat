@@ -4,6 +4,7 @@ import { Button, ConfirmDialog, Input, InlineAlert, Spinner } from '@/components
 import { ListPagination, useListPage } from '../ListControls'
 import { UserAvatar } from '@/components/UserAvatar'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import type { Server } from '@/stores/server.store'
 
 type Ban = Awaited<ReturnType<typeof api.getBans>>[number]
@@ -28,7 +29,7 @@ export function BansTab({ server }: { server: Server }) {
     setLoading(true)
     setError(null)
     try {
-      const result = await api.getBans(server.id)
+      const result = await withLocalErrors(() => api.getBans(server.id))
       setBans(result)
     } catch {
       setError(t('bans.loadFailed'))
@@ -46,7 +47,7 @@ export function BansTab({ server }: { server: Server }) {
       setUnbanningId(ban.id)
       setError(null)
       try {
-        await api.unbanMember(server.id, ban.userId)
+        await withLocalErrors(() => api.unbanMember(server.id, ban.userId))
         setBans((prev) => prev.filter((b) => b.id !== ban.id))
         setPending(null)
       } catch {

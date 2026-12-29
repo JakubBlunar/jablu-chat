@@ -73,5 +73,20 @@
   "error": "Error",
   "requestFailed": "Request failed. Please try again.",
   "serverUnavailableTitle": "Jablu is unavailable",
-  "serverUnavailableBody": "The server is updating or temporarily unreachable. Please wait a moment and try again."
+  "serverUnavailableBody": "The server is updating or temporarily unreachable. Please wait a moment and try again.",
+  "apiErrors": {
+    "invalidCredentials": "Invalid email or password",
+    "emailInUse": "Email already in use",
+    "usernameTaken": "Username already taken",
+    "inviteRequired": "An invite code is required to register",
+    "invalidInvite": "Invalid invite code",
+    "inviteUsed": "This invite code has already been used",
+    "inviteExpired": "This invite code has expired",
+    "inviteEmailMismatch": "This invite code is not for this email address",
+    "invalidResetToken": "This reset link is invalid or expired",
+    "currentPasswordIncorrect": "Current password is incorrect",
+    "passwordIncorrect": "Password is incorrect",
+    "invalidTimezone": "Invalid timezone",
+    "tooManyAttempts": "Too many attempts. Please wait and try again."
+  }
 }

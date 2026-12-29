@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { useTranslation } from 'react-i18next'
 import { SkipToMainLink } from '@/components/a11y/SkipToMainLink'
+import { INITIAL_CONNECTION_BANNER_DELAY_MS, shouldShowConnectionLost } from '@/components/layout/connectionBanner'
 import { ChannelSidebar } from '@/components/channel/ChannelSidebar'
 import { ServerDialogsProvider } from '@/components/server/ServerDialogsProvider'
 import { Spinner } from '@/components/ui'
@@ -72,8 +73,18 @@ function ConnectedVoiceTools() {
 function ConnectionBanner({ isConnected }: { isConnected: boolean }) {
   const { t } = useTranslation('a11y')
   const [showReconnected, setShowReconnected] = useState(false)
+  const [initialWaitElapsed, setInitialWaitElapsed] = useState(false)
   const hasConnected = useRef(false)
   const wasDisconnected = useRef(false)
+
+  useEffect(() => {
+    if (isConnected) {
+      setInitialWaitElapsed(false)
+      return
+    }
+    const timer = setTimeout(() => setInitialWaitElapsed(true), INITIAL_CONNECTION_BANNER_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [isConnected])
 
   useEffect(() => {
     if (!isConnected) {
@@ -92,7 +103,11 @@ function ConnectionBanner({ isConnected }: { isConnected: boolean }) {
     }
   }, [isConnected])
 
-  if (!isConnected && hasConnected.current) {
+  if (shouldShowConnectionLost({
+    isConnected,
+    hasConnected: hasConnected.current,
+    initialWaitElapsed
+  })) {
     return (
       <div
         className="shrink-0 bg-amber-600 px-4 py-1.5 text-center text-xs font-medium text-white"

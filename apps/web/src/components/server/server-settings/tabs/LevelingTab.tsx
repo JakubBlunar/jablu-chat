@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { InlineAlert } from '@/components/ui'
 import { ToggleRow } from '@/components/settings/ToggleRow'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useServerStore } from '@/stores/server.store'
 import type { Server } from '@/stores/server.store'
 
@@ -21,13 +23,13 @@ export function LevelingTab({ server }: { server: Server }) {
     setError(null)
     setSuccess(false)
     try {
-      await api.updateServer(server.id, { xpEnabled: next })
+      await withLocalErrors(() => api.updateServer(server.id, { xpEnabled: next }))
       updateServerInList(server.id, { xpEnabled: next })
       setSuccess(true)
       globalThis.setTimeout(() => setSuccess(false), 3000)
     } catch (e) {
       setEnabled(!next)
-      setError(e instanceof Error ? e.message : t('leveling.saveFailed'))
+      setError(userFacingErrorMessage(e, t('leveling.saveFailed')))
     } finally {
       setSaving(false)
     }

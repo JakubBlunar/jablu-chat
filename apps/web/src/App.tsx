@@ -7,6 +7,7 @@ import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RestoreLastLocation } from './components/layout/RestoreLastLocation'
 import { isElectron } from './lib/electron'
 import { api, isGatewayStatus, looksLikeMarkup } from './lib/api'
+import { userFacingErrorMessage } from './lib/apiErrorMessages'
 import './stores/settings.store'
 import { showToast } from './stores/toast.store'
 import { i18n } from '@/i18n/config'
@@ -85,7 +86,9 @@ function AuthBootstrap() {
         showToast(i18n.t('common:serverUnavailableTitle'), i18n.t('common:serverUnavailableBody'))
         return
       }
-      const body = looksLikeMarkup(err.message) ? i18n.t('common:requestFailed') : err.message
+      const body = looksLikeMarkup(err.message)
+        ? i18n.t('common:requestFailed')
+        : userFacingErrorMessage(err, err.message || i18n.t('common:requestFailed'))
       showToast(i18n.t('common:error'), body)
     }
     return () => {

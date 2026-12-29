@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useChannelStore } from '@/stores/channel.store'
 import { useServerStore } from '@/stores/server.store'
 
@@ -26,11 +28,11 @@ export function CreateCategoryModal({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      const created = await api.createCategory(currentServerId, trimmed)
+      const created = await withLocalErrors(() => api.createCategory(currentServerId, trimmed))
       addCategory(created)
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.createCategoryFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.createCategoryFailed')))
     } finally {
       setBusy(false)
     }

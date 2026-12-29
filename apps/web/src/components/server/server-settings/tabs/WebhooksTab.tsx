@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, ConfirmDialog, Input, InlineAlert, Select } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useChannelStore } from '@/stores/channel.store'
 import type { Server } from '@/stores/server.store'
 import type { WebhookItem } from '../serverSettingsTypes'
@@ -44,9 +45,11 @@ export function WebhooksTab({ server: _server }: { server: Server }) {
     setCreating(true)
     setWebhookError(null)
     try {
-      await api.createWebhook(channelId, name.trim())
+      await withLocalErrors(async () => {
+        await api.createWebhook(channelId, name.trim())
+        await fetchWebhooks()
+      })
       setName('')
-      await fetchWebhooks()
     } catch {
       setWebhookError(t('webhooks.createFailed'))
     } finally {
@@ -57,7 +60,7 @@ export function WebhooksTab({ server: _server }: { server: Server }) {
   const handleDelete = useCallback(async (id: string) => {
     setWebhookError(null)
     try {
-      await api.deleteWebhook(id)
+      await withLocalErrors(() => api.deleteWebhook(id))
       setWebhooks((prev) => prev.filter((w) => w.id !== id))
     } catch {
       setWebhookError(t('webhooks.deleteFailed'))

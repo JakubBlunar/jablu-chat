@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import SimpleBar from 'simplebar-react'
-import { api, ApiError, resolveMediaUrl, type DmConversation } from '@/lib/api'
+import { api, resolveMediaUrl, type DmConversation } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { UserAvatar } from '@/components/UserAvatar'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useDmStore } from '@/stores/dm.store'
@@ -36,9 +38,9 @@ export function GroupConversationDetails({
     setBusy(true)
     setError('')
     try {
-      await action()
+      await withLocalErrors(action)
     } catch (error) {
-      setError(error instanceof ApiError ? error.message : t('conversationActionFailed'))
+      setError(userFacingErrorMessage(error, t('conversationActionFailed')))
     } finally {
       setBusy(false)
     }

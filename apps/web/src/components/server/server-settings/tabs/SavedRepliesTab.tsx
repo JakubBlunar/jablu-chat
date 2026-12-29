@@ -5,6 +5,8 @@ import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { EMPTY_SAVED_REPLIES, useSavedRepliesStore, type SavedReply } from '@/stores/savedReplies.store'
 
 export function SavedRepliesTab({ serverId }: { serverId: string }) {
@@ -30,9 +32,11 @@ export function SavedRepliesTab({ serverId }: { serverId: string }) {
     setSaving(true)
     setError(null)
     try {
-      const next = editingId
-        ? await api.updateSavedReply(serverId, editingId, { name, body })
-        : await api.createSavedReply(serverId, { name, body })
+      const next = await withLocalErrors(() =>
+        editingId
+          ? api.updateSavedReply(serverId, editingId, { name, body })
+          : api.createSavedReply(serverId, { name, body })
+      )
       const current = useSavedRepliesStore.getState()
       const list = current.serverId === serverId ? current.replies : []
       const without = list.filter((reply) => reply.id !== next.id)
@@ -42,7 +46,7 @@ export function SavedRepliesTab({ serverId }: { serverId: string }) {
       )
       reset()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('replies.error'))
+      setError(userFacingErrorMessage(err, t('replies.error')))
     } finally {
       setSaving(false)
     }
@@ -51,12 +55,12 @@ export function SavedRepliesTab({ serverId }: { serverId: string }) {
   const remove = async (reply: SavedReply) => {
     setError(null)
     try {
-      await api.deleteSavedReply(serverId, reply.id)
+      await withLocalErrors(() => api.deleteSavedReply(serverId, reply.id))
       const current = useSavedRepliesStore.getState().replies.filter((item) => item.id !== reply.id)
       useSavedRepliesStore.getState().setReplies(serverId, current)
       if (editingId === reply.id) reset()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('replies.error'))
+      setError(userFacingErrorMessage(err, t('replies.error')))
     }
   }
 

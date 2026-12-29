@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { Button, ColorDot, InlineAlert, Spinner } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useAuthStore } from '@/stores/auth.store'
 import { useMemberStore } from '@/stores/member.store'
 import { useServerStore } from '@/stores/server.store'
@@ -30,7 +31,7 @@ export function RolePickerModal({ onClose }: { onClose: () => void }) {
     setLoading(true)
     setError('')
     try {
-      const roles = await api.getSelfAssignableRoles(serverId)
+      const roles = await withLocalErrors(() => api.getSelfAssignableRoles(serverId))
       setAvailableRoles(roles)
       const currentSelfIds = new Set(
         myRoles.filter((r) => r.selfAssignable).map((r) => r.id)
@@ -59,7 +60,7 @@ export function RolePickerModal({ onClose }: { onClose: () => void }) {
     setSaving(true)
     setError('')
     try {
-      await api.changeSelfRoles(serverId, Array.from(selectedIds))
+      await withLocalErrors(() => api.changeSelfRoles(serverId, Array.from(selectedIds)))
       await useMemberStore.getState().fetchMembers(serverId)
       onClose()
     } catch {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Input, Label, ModalFooter, Spinner, TagChip } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useForumStore } from '@/stores/forum.store'
 
 type PendingFile = {
@@ -78,7 +79,7 @@ export function CreatePostModal({
           finalFiles[i] = { ...finalFiles[i], uploading: true }
           setFiles([...finalFiles])
           try {
-            const attachment = await api.uploadAttachment(finalFiles[i].file)
+            const attachment = await withLocalErrors(() => api.uploadAttachment(finalFiles[i].file))
             finalFiles[i] = { ...finalFiles[i], uploading: false, uploadedId: attachment.id }
           } catch {
             finalFiles[i] = {
@@ -101,13 +102,13 @@ export function CreatePostModal({
         setBusy(false)
         return
       }
-      await createPost(
+      await withLocalErrors(() => createPost(
         channelId,
         title.trim(),
         content.trim() || undefined,
         selectedTags.length > 0 ? selectedTags : undefined,
         attachmentIds.length > 0 ? attachmentIds : undefined
-      )
+      ))
       onClose()
     } catch {
       setError(t('create.createFailed'))

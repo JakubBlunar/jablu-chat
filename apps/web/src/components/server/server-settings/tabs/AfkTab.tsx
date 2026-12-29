@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, InlineAlert, Select } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useChannelStore } from '@/stores/channel.store'
 import { useServerStore } from '@/stores/server.store'
 import type { Server } from '@/stores/server.store'
@@ -36,10 +38,10 @@ export function AfkTab({ server }: { server: Server }) {
     setError(null)
     setSuccess(false)
     try {
-      await api.updateServer(server.id, {
+      await withLocalErrors(() => api.updateServer(server.id, {
         afkChannelId: channelId || null,
         afkTimeout: timeout
-      })
+      }))
       updateServerInList(server.id, {
         afkChannelId: channelId || null,
         afkTimeout: timeout
@@ -47,7 +49,7 @@ export function AfkTab({ server }: { server: Server }) {
       setSuccess(true)
       globalThis.setTimeout(() => setSuccess(false), 3000)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('afk.saveFailed'))
+      setError(userFacingErrorMessage(e, t('afk.saveFailed')))
     } finally {
       setSaving(false)
     }
@@ -57,11 +59,11 @@ export function AfkTab({ server }: { server: Server }) {
     setSaving(true)
     setError(null)
     try {
-      await api.updateServer(server.id, { afkChannelId: null })
+      await withLocalErrors(() => api.updateServer(server.id, { afkChannelId: null }))
       updateServerInList(server.id, { afkChannelId: null })
       setChannelId('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('afk.disableFailed'))
+      setError(userFacingErrorMessage(e, t('afk.disableFailed')))
     } finally {
       setSaving(false)
     }

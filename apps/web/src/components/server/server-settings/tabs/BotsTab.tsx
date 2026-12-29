@@ -4,6 +4,7 @@ import { Input, InlineAlert, ConfirmDialog } from '@/components/ui'
 import { RoleBadge } from '@/components/ui/RoleBadge'
 import { UserAvatar } from '@/components/UserAvatar'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import type { Server } from '@/stores/server.store'
 import { TrashIcon } from '../serverSettingsIcons'
 import { getAppIntlLocale } from '@/lib/format-time'
@@ -35,7 +36,7 @@ function ServerBotRow({
   const handleRemove = useCallback(async () => {
     setConfirmOpen(false)
     try {
-      await api.removeBotFromServer(serverId, bot.userId)
+      await withLocalErrors(() => api.removeBotFromServer(serverId, bot.userId))
       onRemoved()
     } catch {
       onRemoveFailed()
@@ -107,7 +108,7 @@ export function BotsTab({ server }: { server: Server }) {
   const fetchBots = useCallback(async () => {
     setListError(null)
     try {
-      const list = await api.listServerBots(server.id)
+      const list = await withLocalErrors(() => api.listServerBots(server.id))
       setBots(list as ServerBotMember[])
     } catch {
       setListError(t('bots.loadFailed'))
@@ -138,7 +139,7 @@ export function BotsTab({ server }: { server: Server }) {
     setSearchError(null)
     void (async () => {
       try {
-        const hits = await api.searchBots(debouncedQuery)
+        const hits = await withLocalErrors(() => api.searchBots(debouncedQuery))
         if (!cancelled) setSearchResults(hits)
       } catch {
         if (!cancelled) {
@@ -172,12 +173,14 @@ export function BotsTab({ server }: { server: Server }) {
       setAddError(null)
       setAddingUsername(username)
       try {
-        await api.addBotToServer(server.id, username)
+        await withLocalErrors(async () => {
+          await api.addBotToServer(server.id, username)
+          await fetchBots()
+        })
         setQuery('')
         setDebouncedQuery('')
         setSearchResults([])
         setDropdownOpen(false)
-        await fetchBots()
       } catch {
         setAddError(t('bots.addFailed', { username }))
       } finally {

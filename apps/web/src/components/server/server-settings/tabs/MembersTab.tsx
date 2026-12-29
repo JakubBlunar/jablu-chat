@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { roleColorStyle } from '@/lib/username-color'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -73,7 +74,7 @@ export function MembersTab({ server }: { server: Server }) {
   useEffect(() => {
     setLoading(true)
     setMemberError(null)
-    Promise.all([fetchMembers(server.id), api.getRoles(server.id).then(setRoles)])
+    withLocalErrors(() => Promise.all([fetchMembers(server.id), api.getRoles(server.id).then(setRoles)]))
       .catch(() => setMemberError(t('members.loadFailed')))
       .finally(() => setLoading(false))
   }, [server.id, fetchMembers, t, retry])
@@ -85,8 +86,10 @@ export function MembersTab({ server }: { server: Server }) {
       setMemberError(null)
       setBusyUserId(member.userId)
       try {
-        await api.assignRoles(server.id, member.userId, nextRoleIds)
-        await fetchMembers(server.id)
+        await withLocalErrors(async () => {
+          await api.assignRoles(server.id, member.userId, nextRoleIds)
+          await fetchMembers(server.id)
+        })
       } catch {
         setMemberError(t('members.changeRolesFailed', { name: member.user.displayName ?? member.user.username }))
       } finally {
@@ -109,15 +112,17 @@ export function MembersTab({ server }: { server: Server }) {
       setMemberError(null)
       setBusyUserId(member.userId)
       try {
-        if (pending.kind === 'kick') {
-          await api.kickMember(server.id, member.userId)
-        } else if (pending.kind === 'ban') {
-          await api.banMember(server.id, member.userId, pending.reason.trim() || undefined)
-        } else {
-          await api.timeoutMember(server.id, member.userId, pending.duration, pending.reason.trim() || undefined)
-        }
+        await withLocalErrors(async () => {
+          if (pending.kind === 'kick') {
+            await api.kickMember(server.id, member.userId)
+          } else if (pending.kind === 'ban') {
+            await api.banMember(server.id, member.userId, pending.reason.trim() || undefined)
+          } else {
+            await api.timeoutMember(server.id, member.userId, pending.duration, pending.reason.trim() || undefined)
+          }
+          await fetchMembers(server.id)
+        })
         setPending(null)
-        await fetchMembers(server.id)
       } catch {
         const key =
           pending.kind === 'kick' ? 'members.kickFailed' : pending.kind === 'ban' ? 'members.banFailed' : 'members.timeoutFailed'
@@ -134,8 +139,10 @@ export function MembersTab({ server }: { server: Server }) {
       setMemberError(null)
       setBusyUserId(member.userId)
       try {
-        await api.removeTimeout(server.id, member.userId)
-        await fetchMembers(server.id)
+        await withLocalErrors(async () => {
+          await api.removeTimeout(server.id, member.userId)
+          await fetchMembers(server.id)
+        })
       } catch {
         setMemberError(t('members.removeTimeoutFailed', { name: member.user.displayName ?? member.user.username }))
       } finally {

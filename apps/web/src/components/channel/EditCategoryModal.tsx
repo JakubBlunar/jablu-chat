@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, Input, ModalFooter } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useChannelStore } from '@/stores/channel.store'
 import { useServerStore } from '@/stores/server.store'
 
@@ -30,11 +32,11 @@ export function EditCategoryModal({ category, onClose }: { category: ChannelCate
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.updateCategory(currentServerId, category.id, { name: trimmed })
+      const updated = await withLocalErrors(() => api.updateCategory(currentServerId, category.id, { name: trimmed }))
       updateCategory(updated)
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.updateCategoryFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.updateCategoryFailed')))
     } finally {
       setSaving(false)
     }
@@ -45,11 +47,11 @@ export function EditCategoryModal({ category, onClose }: { category: ChannelCate
     setDeleting(true)
     setError(null)
     try {
-      await api.deleteCategory(currentServerId, category.id)
+      await withLocalErrors(() => api.deleteCategory(currentServerId, category.id))
       removeCategory(category.id)
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : tChannels('errors.deleteCategoryFailed'))
+      setError(userFacingErrorMessage(e, tChannels('errors.deleteCategoryFailed')))
       setDeleting(false)
     }
   }, [currentServerId, category.id, removeCategory, onClose, tChannels])

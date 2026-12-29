@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { beforeEvent, inOneHour, tomorrowMorning } from '@/lib/reminderTimes'
 import { showToast } from '@/stores/toast.store'
 
@@ -27,7 +28,7 @@ export function RemindDialog({
     setBusy(true)
     setError(false)
     try {
-      await api.createReminder({ messageId, eventId, fireAt })
+      await withLocalErrors(() => api.createReminder({ messageId, eventId, fireAt }))
       showToast(t('remindSet'), '')
       onClose()
     } catch {

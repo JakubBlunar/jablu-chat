@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Button, Input } from '@/components/ui'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import { useAuthStore } from '@/stores/auth.store'
 import type { Server } from '@/stores/server.store'
 import { useServerStore } from '@/stores/server.store'
@@ -20,7 +21,7 @@ export function DangerTab({ server, onClose }: { server: Server; onClose: () => 
     setDeleting(true)
     setDeleteError(null)
     try {
-      await api.deleteServer(server.id)
+      await withLocalErrors(() => api.deleteServer(server.id))
       removeServer(server.id)
       onClose()
     } catch {

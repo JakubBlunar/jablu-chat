@@ -7,6 +7,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { useAuthStore } from '@/stores/auth.store'
 import { useEventStore } from '@/stores/event.store'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -123,11 +125,11 @@ export function EventDetail({ event, serverId, onBack, onClose }: Props) {
         setIsEditing(false)
         return
       }
-      const updated = await api.updateServerEvent(serverId, event.id, input)
+      const updated = await withLocalErrors(() => api.updateServerEvent(serverId, event.id, input))
       useEventStore.getState().updateEvent(updated)
       setIsEditing(false)
     } catch (err: unknown) {
-      setEditError(err instanceof Error ? err.message : tEvents('detail.updateFailed'))
+      setEditError(userFacingErrorMessage(err, tEvents('detail.updateFailed')))
     } finally {
       setSaving(false)
     }

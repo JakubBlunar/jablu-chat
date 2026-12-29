@@ -6,6 +6,7 @@ import { Button, Input } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { UserAvatar } from '@/components/UserAvatar'
 import { api, type DmConversation } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 
 export function GroupDmModal({
   conversations,
@@ -89,11 +90,11 @@ export function GroupDmModal({
     setCreating(true)
     setError('')
     try {
-      const conv = addToConversation
-        ? await api.addGroupDmMembers(addToConversation.id, selected)
+      const conv = await withLocalErrors(() => addToConversation
+        ? api.addGroupDmMembers(addToConversation.id, selected)
         : selected.length === 1
-          ? await api.createDm(selected[0])
-          : await api.createGroupDm(selected, groupName.trim() || undefined)
+          ? api.createDm(selected[0])
+          : api.createGroupDm(selected, groupName.trim() || undefined))
       onCreated(conv)
     } catch {
       setError(tChat('groupDmCreateError'))

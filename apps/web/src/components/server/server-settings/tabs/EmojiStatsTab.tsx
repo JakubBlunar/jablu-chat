@@ -5,6 +5,8 @@ import { Button, ConfirmDialog, InlineAlert, Input, Select, Spinner } from '@/co
 import { ListPagination, useListPage } from '../ListControls'
 import { usePermissions } from '@/hooks/usePermissions'
 import { api, resolveMediaUrl, type CustomEmoji, type EmojiStat } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import type { Server } from '@/stores/server.store'
 
 export function EmojiStatsTab({ server }: { server: Server }) {
@@ -33,7 +35,7 @@ export function EmojiStatsTab({ server }: { server: Server }) {
   useEffect(() => {
     setLoading(true)
     setError(null)
-    Promise.all([api.getEmojis(server.id), api.getEmojiStats(server.id)])
+    withLocalErrors(() => Promise.all([api.getEmojis(server.id), api.getEmojiStats(server.id)]))
       .then(([e, s]) => {
         setEmojis(e)
         setStats(s)
@@ -81,7 +83,7 @@ export function EmojiStatsTab({ server }: { server: Server }) {
     setUploading(true)
     setError(null)
     try {
-      const emoji = await api.uploadEmoji(server.id, uploadName.trim(), uploadFile)
+      const emoji = await withLocalErrors(() => api.uploadEmoji(server.id, uploadName.trim(), uploadFile))
       setEmojis((prev) => [...prev, emoji])
       setUploadName('')
       setUploadFile(null)
@@ -89,7 +91,7 @@ export function EmojiStatsTab({ server }: { server: Server }) {
       setUploadPreview(null)
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('emojiStats.uploadFailed'))
+      setError(userFacingErrorMessage(e, t('emojiStats.uploadFailed')))
     } finally {
       setUploading(false)
     }
@@ -100,11 +102,11 @@ export function EmojiStatsTab({ server }: { server: Server }) {
     setBusyId(emojiId)
     setError(null)
     try {
-      const updated = await api.renameEmoji(server.id, emojiId, renameValue.trim())
+      const updated = await withLocalErrors(() => api.renameEmoji(server.id, emojiId, renameValue.trim()))
       setEmojis((prev) => prev.map((e) => (e.id === emojiId ? updated : e)))
       setRenamingId(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('emojiStats.renameFailed'))
+      setError(userFacingErrorMessage(e, t('emojiStats.renameFailed')))
     } finally {
       setBusyId(null)
     }
@@ -116,7 +118,7 @@ export function EmojiStatsTab({ server }: { server: Server }) {
     setBusyId(emoji.id)
     setError(null)
     try {
-      await api.deleteEmoji(server.id, emoji.id)
+      await withLocalErrors(() => api.deleteEmoji(server.id, emoji.id))
       setEmojis((prev) => prev.filter((e) => e.id !== emoji.id))
       setPendingDelete(null)
     } catch {

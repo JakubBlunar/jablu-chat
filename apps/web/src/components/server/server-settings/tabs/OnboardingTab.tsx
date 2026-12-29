@@ -4,6 +4,7 @@ import { Button, Spinner, Input, Textarea, InlineAlert } from '@/components/ui'
 import { ToggleRow } from '@/components/settings/ToggleRow'
 import { ListPagination, useListPage } from '../ListControls'
 import { api, type OnboardingConfig } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
 import type { Server } from '@/stores/server.store'
 import { useServerStore } from '@/stores/server.store'
 
@@ -28,8 +29,7 @@ export function OnboardingTab({ server }: { server: Server }) {
   useEffect(() => {
     setLoading(true)
     setError(null)
-    api
-      .getOnboardingConfig(server.id)
+    withLocalErrors(() => api.getOnboardingConfig(server.id))
       .then((cfg) => {
         setConfig(cfg)
         setEnabled(cfg.onboardingEnabled)
@@ -43,10 +43,10 @@ export function OnboardingTab({ server }: { server: Server }) {
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.updateOnboardingConfig(server.id, {
+      const updated = await withLocalErrors(() => api.updateOnboardingConfig(server.id, {
         enabled,
         message: message || null
-      })
+      }))
       setConfig(updated)
       useServerStore
         .getState()

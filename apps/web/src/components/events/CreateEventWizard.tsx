@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, IconButton, Input, Textarea } from '@/components/ui'
 import { ModalOverlay } from '@/components/ui/ModalOverlay'
 import { api } from '@/lib/api'
+import { withLocalErrors } from '@/lib/api/localErrors'
+import { userFacingErrorMessage } from '@/lib/apiErrorMessages'
 import { toLocalDatetimeString } from '@/lib/eventDuration'
 import { formatDuration } from '@/lib/eventTime'
 import { getAppIntlLocale } from '@/lib/format-time'
@@ -77,11 +79,11 @@ export function CreateEventWizard({ serverId, onClose, onBack }: Props) {
     }
 
     try {
-      const event = await api.createServerEvent(serverId, input)
+      const event = await withLocalErrors(() => api.createServerEvent(serverId, input))
       useEventStore.getState().addEvent(event)
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('create.failed'))
+      setError(userFacingErrorMessage(err, t('create.failed')))
     } finally {
       setSubmitting(false)
     }
