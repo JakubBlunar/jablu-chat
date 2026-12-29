@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Input, Spinner } from '@/components/ui'
 import { AuthLayout } from '../components/layout/AuthLayout'
-import { api, ApiError } from '../lib/api'
+import { api } from '../lib/api'
+import { authFormErrorMessage } from '../lib/authFormError'
 import { useAuthStore } from '../stores/auth.store'
 
 export function RegisterPage() {
@@ -71,11 +72,7 @@ export function RegisterPage() {
       )
       navigate('/', { replace: true })
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message)
-      } else {
-        setError(t('genericError'))
-      }
+      setError(authFormErrorMessage(err, t))
     } finally {
       setIsSubmitting(false)
     }

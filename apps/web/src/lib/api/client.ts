@@ -41,7 +41,7 @@ import type {
 } from '@chat/shared'
 
 import { readPersistedAuth, writePersistedAuth } from './auth-storage'
-import { ApiError, fallbackApiErrorMessage, looksLikeMarkup } from './errors'
+import { ApiError, looksLikeMarkup, readApiError, unexpectedHtmlSuccess, type ErrorResponseLike } from './errors'
 import type {
   ActiveSession,
   AuditLogEntry,
@@ -155,31 +155,7 @@ export class ApiClient {
     const isJson = contentType.includes('application/json')
 
     if (!res.ok) {
-      let errBody: unknown
-      let message = fallbackApiErrorMessage(res.status, res.statusText)
-      if (isJson) {
-        try {
-          errBody = await res.json()
-          if (errBody && typeof errBody === 'object' && 'message' in errBody) {
-            const msg = (errBody as { message: unknown }).message
-            if (typeof msg === 'string') message = msg
-            else if (Array.isArray(msg)) message = msg.map(String).join(', ')
-          }
-        } catch {
-          errBody = undefined
-        }
-      } else {
-        try {
-          const text = await res.text()
-          // Gateway pages and proxy errors are HTML. Never surface that markup
-          // as the error message — the app toasts it as a notification body.
-          if (text && !looksLikeMarkup(text) && text.length <= 280) message = text
-        } catch {
-          /* ignore */
-        }
-      }
-      if (looksLikeMarkup(message)) message = fallbackApiErrorMessage(res.status, res.statusText)
-      const apiError = new ApiError(message, res.status, errBody)
+      const apiError = await readApiError(res)
       if (reportErrors && res.status !== 401) this.onApiError?.(apiError)
       throw apiError
     }
@@ -190,6 +166,23 @@ export class ApiClient {
 
     if (isJson) {
       return (await res.json()) as T
+    }
+
+    const htmlSuccess = unexpectedHtmlSuccess(res)
+    if (htmlSuccess) {
+      if (reportErrors) this.onApiError?.(htmlSuccess)
+      throw htmlSuccess
+    }
+
+    try {
+      const text = await res.text()
+      if (looksLikeMarkup(text)) {
+        const markupSuccess = new ApiError('Service unavailable', 503, undefined)
+        if (reportErrors) this.onApiError?.(markupSuccess)
+        throw markupSuccess
+      }
+    } catch (err) {
+      if (err instanceof ApiError) throw err
     }
 
     return undefined as T
@@ -217,7 +210,8 @@ export class ApiClient {
 
   login(email: string, password: string): Promise<AuthResponse> {
     const payload: LoginRequest = { email, password }
-    return this.post<AuthResponse>('/api/auth/login', payload)
+    // Auth pages show the failure inline; a global toast would duplicate it.
+    return this.request<AuthResponse>('POST', '/api/auth/login', payload, true, undefined, false)
   }
 
   register(username: string, email: string, password: string, inviteCode?: string): Promise<AuthResponse> {
@@ -227,7 +221,7 @@ export class ApiClient {
       password,
       ...(inviteCode ? { inviteCode } : {})
     }
-    return this.post<AuthResponse>('/api/auth/register', payload)
+    return this.request<AuthResponse>('POST', '/api/auth/register', payload, true, undefined, false)
   }
 
   getRegistrationMode(): Promise<{ mode: string }> {
@@ -248,12 +242,12 @@ export class ApiClient {
 
   forgotPassword(email: string): Promise<{ message: string }> {
     const payload: ForgotPasswordRequest = { email }
-    return this.post<{ message: string }>('/api/auth/forgot-password', payload)
+    return this.request<{ message: string }>('POST', '/api/auth/forgot-password', payload, true, undefined, false)
   }
 
   resetPassword(token: string, password: string): Promise<{ message: string }> {
     const payload: ResetPasswordRequest = { token, password }
-    return this.post<{ message: string }>('/api/auth/reset-password', payload)
+    return this.request<{ message: string }>('POST', '/api/auth/reset-password', payload, true, undefined, false)
   }
 
   getProfile(): Promise<User> {
@@ -532,7 +526,7 @@ export class ApiClient {
       headers.Authorization = `Bearer ${accessToken}`
     }
 
-    const send = (): Promise<Pick<Response, 'ok' | 'status' | 'json'>> => {
+    const send = (): Promise<ErrorResponseLike & { ok: boolean }> => {
       if (!onProgress) return fetch(`${this.baseUrl}${path}`, { method: 'POST', headers, body: formData, signal })
       return new Promise((resolve, reject) => {
         if (signal?.aborted) {
@@ -557,7 +551,33 @@ export class ApiClient {
           )
         xhr.onload = () => {
           cleanup()
-          resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, json: async () => xhr.response })
+          const bodyText =
+            typeof xhr.response === 'string'
+              ? xhr.response
+              : xhr.response == null
+                ? ''
+                : JSON.stringify(xhr.response)
+          resolve({
+            ok: xhr.status >= 200 && xhr.status < 300,
+            status: xhr.status,
+            statusText: xhr.statusText,
+            headers: {
+              get: (name: string) => {
+                const header = xhr.getResponseHeader(name)
+                if (header) return header
+                if (name.toLowerCase() === 'content-type' && xhr.response && typeof xhr.response === 'object') {
+                  return 'application/json'
+                }
+                return null
+              }
+            },
+            json: async () => {
+              if (xhr.response && typeof xhr.response === 'object') return xhr.response
+              if (!bodyText) return {}
+              return JSON.parse(bodyText) as unknown
+            },
+            text: async () => bodyText
+          })
         }
         xhr.onerror = () => {
           cleanup()
@@ -585,10 +605,11 @@ export class ApiClient {
     }
 
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      const msg = typeof body?.message === 'string' ? body.message : 'Upload failed'
-      throw new ApiError(msg, res.status, body)
+      throw await readApiError(res)
     }
+
+    const htmlSuccess = unexpectedHtmlSuccess(res)
+    if (htmlSuccess) throw htmlSuccess
 
     return (await res.json()) as T
   }
@@ -674,9 +695,10 @@ export class ApiClient {
       body: form
     })
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      throw new Error(body.message ?? 'Upload failed')
+      throw await readApiError(res)
     }
+    const htmlSuccess = unexpectedHtmlSuccess(res)
+    if (htmlSuccess) throw htmlSuccess
     return res.json()
   }
 

@@ -34,14 +34,24 @@ export function AdminLogin({ onLogin }: { onLogin: () => void }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
       })
+      const contentType = res.headers.get('content-type') ?? ''
+      if (!contentType.includes('application/json')) {
+        setError(res.status === 502 || res.status === 503 || res.status === 504
+          ? 'The server is updating or temporarily unreachable. Please wait a moment and try again.'
+          : 'Connection failed')
+        return
+      }
       const data = (await res.json()) as {
         ok: boolean
         token?: string
         retryAfter?: number
+        message?: string
       }
       if (data.ok && data.token) {
         setStoredToken(data.token)
         onLogin()
+      } else if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        setError('The server is updating or temporarily unreachable. Please wait a moment and try again.')
       } else {
         if (data.retryAfter) {
           setLockoutSeconds(data.retryAfter)

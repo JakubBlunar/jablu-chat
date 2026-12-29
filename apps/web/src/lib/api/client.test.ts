@@ -218,6 +218,40 @@ describe('ApiClient', () => {
       await expect(client.get('/api/protected')).rejects.toThrow()
       expect(onApiError).not.toHaveBeenCalled()
     })
+
+    it('does not toast login failures that the form already shows', async () => {
+      const onApiError = jest.fn()
+      client.onApiError = onApiError
+      mockFetch.mockResolvedValue(jsonResponse({ message: 'Service unavailable' }, 503))
+
+      await expect(client.login('a@b.com', 'secret')).rejects.toMatchObject({
+        message: 'Service unavailable',
+        status: 503
+      })
+      expect(onApiError).not.toHaveBeenCalled()
+    })
+
+    it('rejects a successful HTML response instead of treating it as empty data', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        headers: {
+          get: (key: string) => {
+            if (key === 'content-type') return 'text/html'
+            if (key === 'content-length') return null
+            return null
+          }
+        },
+        json: () => Promise.reject(new Error('not json')),
+        text: () => Promise.resolve('<!DOCTYPE html><html><body>Updating</body></html>')
+      })
+
+      await expect(client.get('/api/health')).rejects.toMatchObject({
+        message: 'Service unavailable',
+        status: 503
+      })
+    })
   })
 
   describe('401 retry with token refresh', () => {
@@ -480,6 +514,28 @@ describe('ApiClient', () => {
       const signal = AbortSignal.abort()
       await expect(client.uploadAttachment(new File(['a'], 'a.txt'), jest.fn(), signal)).rejects.toMatchObject({
         name: 'AbortError'
+      })
+    })
+
+    it('does not use an HTML gateway page as the upload error', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: {
+          get: (key: string) => {
+            if (key === 'content-type') return 'text/html'
+            if (key === 'content-length') return null
+            return null
+          }
+        },
+        json: () => Promise.reject(new Error('not json')),
+        text: () => Promise.resolve('<!DOCTYPE html><html><body>Updating</body></html>')
+      })
+
+      await expect(client.uploadAttachment(new File(['a'], 'a.txt'))).rejects.toMatchObject({
+        message: 'Service unavailable',
+        status: 503
       })
     })
   })

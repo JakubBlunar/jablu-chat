@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, Input, Spinner } from '@/components/ui'
 import { AuthLayout } from '../components/layout/AuthLayout'
-import { ApiError } from '../lib/api'
+import { authFormErrorMessage } from '../lib/authFormError'
 import { useAuthStore } from '../stores/auth.store'
 
 export function LoginPage() {
@@ -45,11 +45,7 @@ export function LoginPage() {
       await login(parsed.data.email, parsed.data.password)
       navigate(returnTo, { replace: true })
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message)
-      } else {
-        setError(t('genericError'))
-      }
+      setError(authFormErrorMessage(err, t))
     } finally {
       setIsSubmitting(false)
     }

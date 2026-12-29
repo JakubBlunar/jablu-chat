@@ -1,3 +1,5 @@
+import { fallbackApiErrorMessage, looksLikeMarkup, readApiError } from '@/lib/api/errors'
+
 const ADMIN_TOKEN_KEY = 'chat-admin-token'
 
 export function getStoredToken(): string {
@@ -23,9 +25,13 @@ export async function adminFetch<T>(path: string, opts?: { method?: string; body
     body: opts?.body ? JSON.stringify(opts.body) : undefined
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body?.message ?? res.statusText)
+    const err = await readApiError(res)
+    throw new Error(looksLikeMarkup(err.message) ? fallbackApiErrorMessage(res.status, res.statusText) : err.message)
   }
   if (res.status === 204) return undefined as T
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) {
+    throw new Error(fallbackApiErrorMessage(res.status >= 400 ? res.status : 503, res.statusText))
+  }
   return res.json() as Promise<T>
 }

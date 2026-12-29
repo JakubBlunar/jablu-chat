@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button, Input } from '@/components/ui'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { api } from '../lib/api'
+import { authFormErrorMessage } from '../lib/authFormError'
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation('auth')
@@ -29,8 +30,8 @@ export function ForgotPasswordPage() {
     try {
       await api.forgotPassword(parsed.data.email)
       setSuccess(t('forgotPasswordSuccess'))
-    } catch {
-      setError(t('genericError'))
+    } catch (err) {
+      setError(authFormErrorMessage(err, t))
     } finally {
       setIsSubmitting(false)
     }

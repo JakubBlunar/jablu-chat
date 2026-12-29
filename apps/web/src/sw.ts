@@ -4,6 +4,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { notificationMessageTarget, notificationTag } from '@chat/shared'
+import { handleAppNavigation } from './swNavigation'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -18,9 +19,11 @@ self.addEventListener('activate', (event) => {
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
-  denylist: [/^\/api\//, /^\/socket\.io\//]
-}))
+const appShell = createHandlerBoundToURL('index.html')
+registerRoute(new NavigationRoute(
+  (params) => handleAppNavigation(params.request, () => appShell(params)),
+  { denylist: [/^\/api\//, /^\/socket\.io\//] }
+))
 
 // Hashed optional chunks remain available offline after their first use. Keep
 // this cache across worker updates so an existing tab can finish using its build.

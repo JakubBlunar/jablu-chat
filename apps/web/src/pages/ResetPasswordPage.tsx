@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input } from '@/components/ui'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { api } from '../lib/api'
+import { authFormErrorMessage } from '../lib/authFormError'
 
 export function ResetPasswordPage() {
   const { t } = useTranslation('auth')
@@ -46,8 +47,8 @@ export function ResetPasswordPage() {
     try {
       await api.resetPassword(token, password)
       setSuccess(t('passwordResetSuccess'))
-    } catch {
-      setError(t('genericError'))
+    } catch (err) {
+      setError(authFormErrorMessage(err, t))
     } finally {
       setIsSubmitting(false)
     }

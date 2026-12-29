@@ -1,6 +1,9 @@
+import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { LoginPage } from './LoginPage'
+import { ApiError } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth.store'
 import type { ReactNode } from 'react'
 
@@ -27,4 +30,27 @@ it.each([
     </MemoryRouter>
   )
   expect(screen.getByTestId('destination').textContent).toBe(expected)
+})
+
+it('shows a localized outage message instead of a raw gateway error', async () => {
+  const user = userEvent.setup()
+  useAuthStore.setState({
+    isAuthenticated: false,
+    isLoading: false,
+    login: jest.fn().mockRejectedValue(new ApiError('Service unavailable', 503, undefined))
+  })
+  render(
+    <MemoryRouter initialEntries={['/login']}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+
+  await user.type(screen.getByLabelText('email'), 'user@example.com')
+  await user.type(screen.getByLabelText('password'), 'password1')
+  await user.click(screen.getByRole('button', { name: 'logIn' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('serverUnavailable')
+  expect(screen.queryByText(/Service unavailable|<html/i)).not.toBeInTheDocument()
 })

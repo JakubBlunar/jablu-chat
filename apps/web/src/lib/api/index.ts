@@ -1,4 +1,4 @@
-export { ApiError, fallbackApiErrorMessage, isGatewayStatus, looksLikeMarkup } from './errors'
+export { ApiError, fallbackApiErrorMessage, isGatewayStatus, looksLikeMarkup, readApiError } from './errors'
 export { ApiClient } from './client'
 export * from './types'
 
