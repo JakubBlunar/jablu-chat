@@ -45,7 +45,7 @@ sleep 2
 echo ""
 echo "→ Checking public HTTP statuses..."
 if [ -f .env ]; then
-  SERVER_HOST="$(grep -E '^SERVER_HOST=' .env | tail -n1 | cut -d= -f2- | tr -d '"' | tr -d "'")"
+  SERVER_HOST="$(grep -E '^SERVER_HOST=' .env | tail -n1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r')"
 fi
 if [ -n "${SERVER_HOST:-}" ] && [ "${SERVER_HOST}" != "localhost" ]; then
   public_ok=0
