@@ -59,6 +59,13 @@ live('cancels a slow statement and keeps the connection in the pool', async () =
   try {
     await prisma.onModuleInit()
     expect(log).toHaveBeenCalledWith('Database pool maximum is 2')
+    try {
+      await prisma.$queryRaw`SELECT 1`
+    } catch (error) {
+      throw new Error(
+        `PostgreSQL is not reachable. Start it with docker compose -f docker-compose.dev.yml up -d postgres. ${(error as Error).message}`
+      )
+    }
     await expect(prisma.$queryRaw`SELECT pg_sleep(1)`).rejects.toThrow(/statement timeout|cancel/i)
     const rows = await prisma.$queryRaw<Array<{ ok: number }>>`SELECT 1 AS ok`
     expect(Number(rows[0].ok)).toBe(1)

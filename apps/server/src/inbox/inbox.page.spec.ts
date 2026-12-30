@@ -141,7 +141,15 @@ live('inbox page on PostgreSQL', () => {
 
   beforeAll(async () => {
     prisma = new PrismaService(new ConfigService({ DATABASE_URL: databaseUrl }))
-    await prisma.onModuleInit()
+    try {
+      await prisma.onModuleInit()
+      await prisma.$queryRaw`SELECT 1`
+    } catch (error) {
+      await prisma.onModuleDestroy().catch(() => undefined)
+      throw new Error(
+        `PostgreSQL is not reachable. Start it with docker compose -f docker-compose.dev.yml up -d postgres. ${(error as Error).message}`
+      )
+    }
     const events = new EventBusService()
     inbox = new InboxService(prisma, new RolesService(prisma, events), events)
   })

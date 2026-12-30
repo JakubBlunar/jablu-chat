@@ -28,7 +28,7 @@ beforeEach(() => {
 function ack(channelId: string) {
   return socket.emit.mock.calls.find(
     (call) => call[0] === 'channel:watch' && call[1].channelId === channelId
-  )![2] as (result: { ok: boolean }) => void
+  )![2] as (result: { ok: boolean; error?: string }) => void
 }
 
 it('refreshes after the watch ack and after an earlier prefetch has finished', () => {
@@ -98,6 +98,35 @@ it('refetches a stale forum list after the watch acknowledgement', () => {
   act(() => ack('first')({ ok: true }))
   expect(fetchPosts).toHaveBeenCalledTimes(1)
   hook.unmount()
+})
+
+it('retries a watch that failed while rooms were still enrolling', () => {
+  jest.useFakeTimers()
+  const hook = renderHook(() => useChannelSocketSync(true))
+  act(() => ack('first')({ ok: false }))
+  expect(refresh).not.toHaveBeenCalled()
+  act(() => {
+    jest.advanceTimersByTime(40)
+  })
+  const retry = socket.emit.mock.calls.filter((call) => call[0] === 'channel:watch' && call[1].channelId === 'first')
+  expect(retry.length).toBeGreaterThanOrEqual(2)
+  act(() => (retry.at(-1)![2] as (result: { ok: boolean }) => void)({ ok: true }))
+  expect(refresh).toHaveBeenCalledWith('first')
+  hook.unmount()
+  jest.useRealTimers()
+})
+
+it('does not retry a watch rejected for permission', () => {
+  jest.useFakeTimers()
+  const hook = renderHook(() => useChannelSocketSync(true))
+  act(() => ack('first')({ ok: false, error: 'denied' }))
+  act(() => {
+    jest.advanceTimersByTime(1000)
+  })
+  expect(socket.emit.mock.calls.filter((call) => call[0] === 'channel:watch' && call[1].channelId === 'first')).toHaveLength(1)
+  expect(refresh).not.toHaveBeenCalled()
+  hook.unmount()
+  jest.useRealTimers()
 })
 
 it('never refreshes an unprepared reply window or an obsolete committed selection', () => {

@@ -6,6 +6,7 @@ jest.mock('@/lib/notifications', () => ({
   showNotification: jest.fn()
 }))
 jest.mock('@/lib/appVisibility', () => ({ isAppFocused: jest.fn(() => true) }))
+jest.mock('@/lib/socket', () => ({ getSocket: jest.fn() }))
 
 import { showNotification } from '@/lib/notifications'
 import { isAppFocused } from '@/lib/appVisibility'

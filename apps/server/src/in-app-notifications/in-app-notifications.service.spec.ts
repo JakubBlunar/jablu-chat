@@ -279,8 +279,10 @@ describe('InAppNotificationsService', () => {
       const kinds = where.OR.flatMap((clause: { kind?: { in?: string[] } }) => clause.kind?.in ?? [])
       expect(kinds).toEqual([
         InAppNotificationKind.mention,
-        InAppNotificationKind.reply
+        InAppNotificationKind.reply,
+        InAppNotificationKind.reminder
       ])
+      expect(kinds).not.toContain(InAppNotificationKind.reaction)
     })
 
     it('markDmRead clears the toast for that conversation', async () => {

@@ -482,6 +482,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   }
 
   async handleConnection(client: Socket) {
+    // Nest delivers events while this async hook is still running. Record the
+    // compact handshake before the first await so an early watch cannot be
+    // acknowledged as a legacy client and skip the full-message room.
+    client.data.compactMessages = client.handshake?.auth?.messageActivityVersion === 1
+
     let user: WsUser
     try {
       user = await this.wsJwtGuard.authenticateClient(client)
@@ -490,7 +495,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       return
     }
 
-    client.data.compactMessages = !user.isBot && client.handshake?.auth?.messageActivityVersion === 1
+    if (user.isBot) client.data.compactMessages = false
     if (client.data.compactMessages) {
       this.compactMessagesEnabled = true
       await client.join(COMPACT_MESSAGES_ROOM)
@@ -671,6 +676,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     }
     client.emit('voice:participants', voiceState)
     client.data.realtimeReady = true
+    // Early watches may have raced room enrollment. Ask compact clients to
+    // subscribe again now that membership is complete.
+    if (client.data.compactMessages) client.emit('message:subscriptions-reset', {})
   }
 
   async handleDisconnect(client: Socket) {
@@ -1588,8 +1596,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     return this.watchMessages(client, 'dm', body.conversationId)
   }
 
+  private usesCompactMessages(client: Socket): boolean {
+    if (typeof client.data.compactMessages === 'boolean') return client.data.compactMessages
+    return client.handshake?.auth?.messageActivityVersion === 1
+  }
+
   private async watchMessages(client: Socket, mode: 'channel' | 'dm', id?: string) {
-    if (!client.data.compactMessages) return { ok: true }
+    if (!this.usesCompactMessages(client)) return { ok: true }
+    if (client.data.compactMessages == null) client.data.compactMessages = true
     const sequenceKey = `${mode}WatchSequence`
     const watchKey = `${mode}Watch`
     const sequence = (client.data[sequenceKey] ?? 0) + 1

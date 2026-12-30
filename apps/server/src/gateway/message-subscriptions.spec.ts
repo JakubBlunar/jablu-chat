@@ -13,6 +13,7 @@ function socket(userId: string, compact = true) {
   const rooms = new Set<string>(compact ? [COMPACT_MESSAGES_ROOM] : [])
   return {
     data: { user: { id: userId }, compactMessages: compact } as Record<string, any>,
+    handshake: { auth: compact ? { messageActivityVersion: 1 } : {} },
     rooms,
     events: [] as { event: string; data: any }[],
     join: jest.fn(async (room: string | string[]) => {
@@ -138,6 +139,33 @@ it('fences a permission revocation while a watch authorization is in flight', as
   grant()
   expect(await pending).toEqual({ ok: false })
   expect([...s.rooms]).toEqual([COMPACT_MESSAGES_ROOM])
+})
+
+it('joins the full-message room for a compact handshake before connection setup finishes', async () => {
+  const s = socket('user')
+  s.data.compactMessages = undefined
+  s.data.realtimeReady = false
+  const gw = gateway(async () => {})
+  expect(await gw.onDmWatch(s as never, { conversationId: 'conversation' })).toEqual({ ok: true })
+  expect(s.data.compactMessages).toBe(true)
+  expect(s.rooms.has(fullMessageRoom('dm', 'conversation'))).toBe(true)
+})
+
+it('does not acknowledge a compact watch as a legacy no-op', async () => {
+  const s = socket('user')
+  delete s.data.compactMessages
+  const gw = gateway(async () => {})
+  await gw.onChannelWatch(s as never, { channelId: 'channel' })
+  expect(s.join).toHaveBeenCalled()
+  expect(s.rooms.has(fullMessageRoom('channel', 'channel'))).toBe(true)
+})
+
+it('keeps legacy clients on the unwatched success path', async () => {
+  const s = socket('bot', false)
+  const gw = gateway(async () => {})
+  expect(await gw.onChannelWatch(s as never, { channelId: 'channel' })).toEqual({ ok: true })
+  expect(s.join).not.toHaveBeenCalled()
+  expect(s.rooms.has(fullMessageRoom('channel', 'channel'))).toBe(false)
 })
 
 it('denies inaccessible watches and cannot restore a DM room removed during authorization', async () => {

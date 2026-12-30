@@ -5,6 +5,7 @@ jest.mock('@/lib/api', () => ({
     getDmConversation: jest.fn()
   }
 }))
+jest.mock('@/lib/socket', () => ({ getSocket: jest.fn() }))
 
 jest.mock('@/lib/notifications', () => ({
   getNotifSettings: () => ({ enabled: true, soundEnabled: true }),

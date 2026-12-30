@@ -27,6 +27,7 @@ import { showNotification } from '@/lib/notifications'
 import { isPresentingLiveChat } from '@/lib/chatPresentation'
 import { playJinxForNewMessage } from '@/lib/jinxSound'
 import { notifBody } from './helpers'
+import { catchUpOpenHistory } from './openHistoryCatchup'
 import type { MessageDeletePayload, TypingPayload, ReactionPayload, LinkPreviewPayload } from './types'
 
 /**
@@ -163,6 +164,7 @@ export function createChannelHandlers() {
         replyTargetId: activity.isReply ? myId : null,
         isThreadParticipant: activity.isThreadParticipant } as unknown as IncomingMessage)
     }
+    catchUpOpenHistory('channel', activity.contextId)
   }
 
   const onMessageEdit = (msg: Message) => {

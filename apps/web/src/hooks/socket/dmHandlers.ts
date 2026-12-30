@@ -21,6 +21,7 @@ import { showToast } from '@/stores/toast.store'
 import { notifBody } from './helpers'
 import type { DmDeletePayload, DmLinkPreviewPayload, DmMessagePayload, DmTypingPayload } from './types'
 import { requestReadStateRefresh } from '@/lib/readStateRefresh'
+import { catchUpOpenHistory } from './openHistoryCatchup'
 
 export function createDmHandlers() {
   const refreshRequests = new Map<string, object>()
@@ -114,6 +115,7 @@ export function createDmHandlers() {
     if (activity.message && activity.event === 'dm:new') {
       onDmNew({ ...activity.message, conversationId: activity.contextId, background: true } as unknown as Parameters<typeof onDmNew>[0])
     }
+    catchUpOpenHistory('dm', activity.contextId)
   }
 
   const onDmEdit = (payload: DmMessagePayload) => {

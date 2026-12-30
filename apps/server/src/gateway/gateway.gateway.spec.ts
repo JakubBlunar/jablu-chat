@@ -134,6 +134,29 @@ describe('ChatGateway', () => {
     })
   })
 
+  it('records a compact handshake before authentication finishes', async () => {
+    let failAuth!: (error: Error) => void
+    const authenticateClient = jest.fn(
+      () =>
+        new Promise((_, reject) => {
+          failAuth = reject
+        })
+    )
+    ;(gateway as unknown as { wsJwtGuard: { authenticateClient: typeof authenticateClient } }).wsJwtGuard = {
+      authenticateClient
+    }
+    const client = {
+      data: {} as { compactMessages?: boolean },
+      handshake: { auth: { messageActivityVersion: 1 } },
+      disconnect: jest.fn()
+    }
+    const pending = gateway.handleConnection(client as never)
+    expect(client.data.compactMessages).toBe(true)
+    failAuth(new Error('Unauthorized'))
+    await pending
+    expect(client.disconnect).toHaveBeenCalledWith(true)
+  })
+
   it('acknowledges a duplicate DM without notifying recipients or running commands again', async () => {
     deps.dm.createMessage = jest.fn().mockResolvedValue({ id: 'message-id', content: '/test', replayed: true })
     const client = { data: { user: { id: 'user-id' } } }

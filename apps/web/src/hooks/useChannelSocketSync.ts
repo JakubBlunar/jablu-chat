@@ -60,11 +60,35 @@ export function useChannelSocketSync(isConnected: boolean) {
         cleanups.push(unsubscribe)
       } else run()
     }
+    const retryWatch = (
+      event: 'channel:watch' | 'dm:watch',
+      payload: Record<string, string>,
+      generation: number,
+      attempt: number,
+      onOk: () => void
+    ) => {
+      socket.emit(event, payload, (result: { ok?: boolean; error?: string }) => {
+        if (disposed || generation !== subscription) return
+        if (!result?.ok) {
+          // Room enrollment can still be in flight after connect. Permission
+          // failures carry an error and should not be retried.
+          if (!result?.error && attempt < 5) {
+            const timer = window.setTimeout(
+              () => retryWatch(event, payload, generation, attempt + 1, onOk),
+              40 * (attempt + 1)
+            )
+            cleanups.push(() => window.clearTimeout(timer))
+          }
+          return
+        }
+        onOk()
+      })
+    }
     const subscribe = () => {
       const generation = ++subscription
       cleanups.splice(0).forEach((cleanup) => cleanup())
-      socket.emit('channel:watch', channelId ? { channelId } : {}, (result: { ok?: boolean }) => {
-        if (disposed || generation !== subscription || !result?.ok || !channelId) return
+      retryWatch('channel:watch', channelId ? { channelId } : {}, generation, 0, () => {
+        if (!channelId) return
         whenReady(useMessageStore, (state) => {
           if (state.loadedForChannelId !== channelId) return
           const cached = peekContext(channelKey(channelId))
@@ -88,8 +112,8 @@ export function useChannelSocketSync(isConnected: boolean) {
             void state.fetchMessages()
         })
       })
-      socket.emit('dm:watch', conversationId ? { conversationId } : {}, (result: { ok?: boolean }) => {
-        if (disposed || generation !== subscription || !result?.ok || !conversationId) return
+      retryWatch('dm:watch', conversationId ? { conversationId } : {}, generation, 0, () => {
+        if (!conversationId) return
         whenReady(useDmStore, (state) => {
           if (state.loadedForConvId !== conversationId) return
           const cached = peekContext(dmKey(conversationId))

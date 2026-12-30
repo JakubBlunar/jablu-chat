@@ -13,6 +13,7 @@ import { showNotification } from '@/lib/notifications'
 
 jest.mock('@/lib/notifications', () => ({ showNotification: jest.fn() }))
 jest.mock('@/lib/appVisibility', () => ({ isAppFocused: () => true }))
+jest.mock('@/lib/socket', () => ({ getSocket: jest.fn() }))
 
 beforeEach(() => {
   clearCache()
@@ -64,6 +65,65 @@ it('invalidates edits and deletions without creating unread messages or duplicat
   expect(peekContext(channelKey('background'))).toBeNull()
   expect(useReadStateStore.getState().channels.size).toBe(0)
   expect(showNotification).not.toHaveBeenCalled()
+})
+
+it('refreshes the open DM transcript when compact activity arrives for the conversation on screen', () => {
+  const revalidate = jest.fn().mockResolvedValue(undefined)
+  const old = makeMessage({ id: 'old' })
+  useServerStore.setState({ viewMode: 'dm' })
+  useDmStore.setState({
+    currentConversationId: 'open',
+    loadedForConvId: 'open',
+    messages: [old],
+    hasNewer: false,
+    isLoading: false,
+    conversations: [{ id: 'open', muted: false }],
+    revalidate
+  } as never)
+  putContext(dmKey('open'), { messages: [old], hasMore: false, hasNewer: false })
+  createDmHandlers().onMessageActivity({ mode: 'dm', contextId: 'open', event: 'dm:new', message: summary })
+  expect(useDmStore.getState().messages).toEqual([old])
+  expect(useDmStore.getState().conversations[0]?.lastMessage?.content).toBe('preview')
+  expect(revalidate).toHaveBeenCalledWith('open')
+})
+
+it('refreshes the open channel transcript when compact activity arrives for the channel on screen', () => {
+  const revalidate = jest.fn().mockResolvedValue(undefined)
+  const old = makeMessage({ id: 'old', channelId: 'active' })
+  useMessageStore.setState({
+    messages: [old],
+    loadedForChannelId: 'active',
+    hasNewer: false,
+    isLoading: false,
+    revalidate
+  })
+  putContext(channelKey('active'), { messages: [old], hasMore: false, hasNewer: false })
+  createChannelHandlers().onMessageActivity({
+    mode: 'channel',
+    contextId: 'active',
+    event: 'message:new',
+    message: summary
+  })
+  expect(useMessageStore.getState().messages).toEqual([old])
+  expect(revalidate).toHaveBeenCalledWith('active')
+})
+
+it('does not insert a compact preview into the open transcript while viewing older history', () => {
+  const revalidate = jest.fn().mockResolvedValue(undefined)
+  const old = makeMessage({ id: 'old' })
+  useServerStore.setState({ viewMode: 'dm' })
+  useDmStore.setState({
+    currentConversationId: 'open',
+    loadedForConvId: 'open',
+    messages: [old],
+    hasNewer: true,
+    isLoading: false,
+    conversations: [{ id: 'open', muted: false }],
+    revalidate
+  } as never)
+  createDmHandlers().onMessageActivity({ mode: 'dm', contextId: 'open', event: 'dm:new', message: summary })
+  expect(useDmStore.getState().messages).toEqual([old])
+  expect(revalidate).not.toHaveBeenCalled()
 })
 
 it('retains background DM previews and badges while leaving the full message cache stale', () => {
